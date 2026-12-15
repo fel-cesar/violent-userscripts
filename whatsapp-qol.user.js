@@ -1,8 +1,8 @@
 // ==UserScript==
 // @name         WhatsApp Web - Quality of Life
 // @namespace    local.wa-qol
-// @version      0.5.0
-// @description  Small layout tweaks with a cog menu to switch each one on or off. Now: collapse the chat list (edge handle, hover peek, Alt+Shift+L)
+// @version      0.5.1
+// @description  Small layout tweaks with an options menu to switch each one on or off. Now: collapse the chat list (edge handle, hover peek, Alt+Shift+L)
 // @match        https://web.whatsapp.com/*
 // @noframes
 // @homepageURL  https://github.com/fel-cesar/violent-userscripts
@@ -15,11 +15,11 @@
 // Standalone: needs neither WA-JS nor the other scripts. It only moves layout around.
 // The chat list sits in one column next to the chat; we find it from #side (WhatsApp's class
 // names are generated and change often) and shrink it to 0 width. Nothing is removed from the page.
-// The rail button is a cog: it opens a small menu with one switch per feature.
+// The rail button is a sliders icon (not a gear, so it is not mistaken for WhatsApp's settings): it opens a small menu with one switch per feature.
 
 (() => {
   'use strict';
-  const VERSION = '0.5.0'; // keep in sync with @version
+  const VERSION = '0.5.1'; // keep in sync with @version
   const ANIM_MS = 180;
   const PEEK_DELAY = 150; // hover on the edge this long before the list slides in
   const PEEK_LEAVE = 350; // after the mouse leaves, wait this long before the list slides out
@@ -45,6 +45,12 @@
   const style = document.createElement('style');
   style.textContent = `
   .wqol-rail{position:relative;width:40px;display:flex;flex-direction:column;align-items:center}
+  .wqol-k{transition:transform .28s cubic-bezier(.3,.7,.3,1)}
+  .wqol-k2{transition-delay:.04s}.wqol-k3{transition-delay:.08s}
+  #wqol-btn:hover .wqol-k1,#wqol-btn.active .wqol-k1{transform:translateX(8px)}
+  #wqol-btn:hover .wqol-k2,#wqol-btn.active .wqol-k2{transform:translateX(-8px)}
+  #wqol-btn:hover .wqol-k3,#wqol-btn.active .wqol-k3{transform:translateX(6px)}
+  @media (prefers-reduced-motion:reduce){.wqol-k{transition:none}}
   .wqol-sep{width:24px;height:1px;margin:5px 0 4px;background:rgba(134,150,160,.35)}
   #wqol-rail.wqol-float{position:fixed;right:16px;bottom:112px;z-index:99999;background:#00a884;border-radius:20px}
   .wqol-float .wqol-sep{display:none}
@@ -78,7 +84,8 @@
   document.head.appendChild(style);
 
   // ---------------------------------------------------------------- elements
-  const COG = '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>';
+  // three sliders whose knobs slide on hover (and stay moved while the menu is open)
+  const SLIDERS = '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/><circle class="wqol-k wqol-k1" cx="8" cy="6" r="2.5" fill="currentColor" stroke="none"/><circle class="wqol-k wqol-k2" cx="16" cy="12" r="2.5" fill="currentColor" stroke="none"/><circle class="wqol-k wqol-k3" cx="10" cy="18" r="2.5" fill="currentColor" stroke="none"/></svg>';
 
   const rail = document.createElement('div');
   rail.id = 'wqol-rail';
@@ -89,7 +96,7 @@
   btn.type = 'button';
   btn.setAttribute('aria-label', 'Quality of Life options');
   btn.title = 'Quality of Life options v' + VERSION;
-  btn.innerHTML = COG;
+  btn.innerHTML = SLIDERS;
   const sep = document.createElement('div');
   sep.className = 'wqol-sep';
   rail.append(btn, sep);
@@ -159,7 +166,7 @@
       panel.style.right = 'auto';
       panel.style.left = (r.right + 12) + 'px';
       panel.style.top = 'auto';
-      panel.style.bottom = Math.max(8, innerHeight - r.bottom) + 'px'; // grows upward from the cog
+      panel.style.bottom = Math.max(8, innerHeight - r.bottom) + 'px'; // grows upward from the button
     }
   }
   function setOpen(open) {
@@ -375,7 +382,7 @@
     }
     if (!edge.isConnected) document.body.appendChild(edge);
 
-    // the cog lives at the bottom of the rail, above the Media icon (footer section)
+    // the options button lives at the bottom of the rail, above the Media icon (footer section)
     const flist = (document.querySelector('[data-testid="navbar-footer-section"]') || {}).firstElementChild;
     const anchor = flist && [...flist.children].find((c) => c !== rail);
     const iconEl = document.querySelector('[data-testid="navbar-primary-section"] button:not(.wqol-rbtn):not(#wam-btn):not(#wau-btn)');

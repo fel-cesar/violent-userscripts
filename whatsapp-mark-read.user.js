@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         WhatsApp Web - Mark groups & channels read
 // @namespace    local.wa-mark-read
-// @version      0.5.0
+// @version      0.5.1
 // @description  Rail button under "Unread DMs": mark all groups and channels as read, with a keep-unread exceptions list
 // @match        https://web.whatsapp.com/*
 // @noframes
@@ -19,7 +19,7 @@
 
 (() => {
   'use strict';
-  const VERSION = '0.5.0'; // keep in sync with @version
+  const VERSION = '0.5.1'; // keep in sync with @version
   const DEBOUNCE_MS = 4000; // auto-read on receive waits for this much quiet before marking
 
   // ---------------------------------------------------------------- settings
@@ -38,6 +38,8 @@
   #wam-rail.wam-float{position:fixed;right:16px;bottom:64px;z-index:99999;background:#00a884;border-radius:20px}
   #wam-btn{position:relative;width:40px;height:40px;border:0;background:transparent;border-radius:8px;cursor:pointer;display:flex;align-items:center;justify-content:center;color:var(--wam-icon,#8696a0)}
   #wam-btn:hover,#wam-btn.active{background:rgba(134,150,160,.2)}
+  #wam-rail.wam-auto #wam-btn{color:#00a884}
+  #wam-rail.wam-auto::before{content:'';position:absolute;right:6px;bottom:6px;width:8px;height:8px;border-radius:50%;background:#00a884;box-shadow:0 0 0 2px rgba(17,27,33,.9);pointer-events:none;z-index:1}
   #wam-rail.wam-loading #wam-count{display:none!important}
   #wam-rail.wam-loading #wam-btn{opacity:.55}
   #wam-rail.wam-loading::after{content:'';position:absolute;inset:5px;border:2px solid transparent;border-top-color:#00a884;border-radius:50%;animation:wam-spin .8s linear infinite;pointer-events:none}
@@ -173,9 +175,13 @@
   const optSum = document.createElement('div');
   optSum.id = 'wam-sum';
   optSum.title = 'Click to change options and auto-read';
+  let autoLabel = ''; // e.g. 'on receive + every 15 min'; empty when auto-read is off
   function updateSummary() {
     const on = [opts.groups && 'groups', opts.channels && 'channels', opts.includeMuted && 'muted', opts.includeArchived && 'archived'].filter(Boolean);
     const auto = [opts.autoReceive && 'on receive', opts.autoEvery && 'every ' + (opts.autoEvery === 60 ? '1 h' : opts.autoEvery + ' min')].filter(Boolean);
+    autoLabel = auto.join(' + ');
+    rail.classList.toggle('wam-auto', !!autoLabel);
+    btn.title = 'Mark groups & channels as read v' + VERSION + (autoLabel ? ' · auto-read: ' + autoLabel : '');
     optSum.textContent = (on.length ? on.join(', ') : 'nothing selected') + '  ·  auto: ' + (auto.length ? auto.join(' + ') : 'off');
   }
   function applyMenu() {
@@ -449,7 +455,7 @@
     const skipped = rows.filter((r) => r.unread > 0 && kindOn(r) && opts.exceptions[r.id]).length;
     count.textContent = p.length > 99 ? '99+' : String(p.length);
     count.style.display = p.length ? 'block' : 'none';
-    btn.title = `Mark groups & channels as read (${p.length} unread)`;
+    btn.title = `Mark groups & channels as read (${p.length} unread)` + (autoLabel ? ` · auto-read: ${autoLabel}` : '');
     summary.textContent = `${g} group${g === 1 ? '' : 's'} and ${c} channel${c === 1 ? '' : 's'} with unread` + (skipped ? ` (${skipped} kept unread by exceptions)` : '');
     go.disabled = running || !p.length;
     go.textContent = running ? 'Working...' : (p.length ? `Mark ${p.length} as read` : 'Nothing to mark');

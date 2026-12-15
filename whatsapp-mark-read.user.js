@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         WhatsApp Web - Mark groups & channels read
 // @namespace    local.wa-mark-read
-// @version      0.3.0
+// @version      0.4.0
 // @description  Rail button under "Unread DMs": mark all groups and channels as read, with a keep-unread exceptions list
 // @match        https://web.whatsapp.com/*
 // @noframes
@@ -19,17 +19,17 @@
 
 (() => {
   'use strict';
-  const VERSION = '0.3.0'; // keep in sync with @version
+  const VERSION = '0.4.0'; // keep in sync with @version
   const DEBOUNCE_MS = 4000; // auto-read on receive waits for this much quiet before marking
 
   // ---------------------------------------------------------------- settings
   const KEY = 'wam-opts';
   const opts = Object.assign(
-    { groups: true, channels: true, includeMuted: true, includeArchived: true, autoReceive: false, autoEvery: 0, exceptions: {} },
+    { groups: true, channels: true, includeMuted: true, includeArchived: true, autoReceive: false, autoEvery: 0, menuOpen: false, exceptions: {} },
     (() => { try { return JSON.parse(localStorage.getItem(KEY)) || {}; } catch (_) { return {}; } })()
   );
   if (!opts.exceptions || typeof opts.exceptions !== 'object') opts.exceptions = {};
-  const saveOpts = () => { try { localStorage.setItem(KEY, JSON.stringify(opts)); } catch (_) {} };
+  const saveOpts = () => { try { localStorage.setItem(KEY, JSON.stringify(opts)); } catch (_) {} try { updateSummary(); } catch (_) {} };
 
   // ------------------------------------------------------------------ styles
   const style = document.createElement('style');
@@ -50,6 +50,13 @@
   #wam-panel.open{display:flex}
   #wam-head{padding:10px 12px 6px;font-weight:600;display:flex;align-items:baseline;justify-content:space-between}
   .wam-ver{font:400 11px system-ui;color:var(--wam-muted)}
+  .wam-hr{display:flex;align-items:center;gap:8px}
+  #wam-gear{border:0;background:transparent;color:var(--wam-muted);cursor:pointer;border-radius:6px;padding:3px 5px;display:flex;align-items:center}
+  #wam-gear:hover,#wam-gear.on{background:var(--wam-hover);color:inherit}
+  #wam-menu{display:none}
+  #wam-menu.open{display:block}
+  #wam-sum{margin:-2px 12px 4px;font-size:11px;color:var(--wam-muted);cursor:pointer;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  #wam-sum:hover{color:inherit}
   #wam-auto{padding:8px 12px;border-top:1px solid var(--wam-line);font-size:12px;display:flex;flex-direction:column;gap:6px}
   #wam-auto label{display:flex;align-items:center;gap:6px}
   #wam-auto select{background:var(--wam-input);color:inherit;border:0;border-radius:6px;padding:2px 4px;font:12px system-ui}
@@ -95,7 +102,15 @@
   const ver = document.createElement('span');
   ver.className = 'wam-ver';
   ver.textContent = 'v' + VERSION;
-  head.appendChild(ver);
+  const gear = document.createElement('button');
+  gear.id = 'wam-gear';
+  gear.type = 'button';
+  gear.title = 'Options';
+  gear.innerHTML = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/></svg>';
+  const hr = document.createElement('span');
+  hr.className = 'wam-hr';
+  hr.append(gear, ver);
+  head.appendChild(hr);
   const optRow = document.createElement('div');
   optRow.className = 'wam-optrow';
   const summary = document.createElement('div');
@@ -141,7 +156,26 @@
   autoNote.className = 'wam-note';
   autoNote.textContent = 'Uses the filters and exceptions above. Sends read receipts automatically.';
   autoBox.append(recvLbl, everyLbl, autoNote);
-  panel.append(head, optRow, summary, go, status, autoBox, excHead, excSub, search, list);
+  const menu = document.createElement('div');
+  menu.id = 'wam-menu';
+  menu.append(optRow, autoBox);
+  const optSum = document.createElement('div');
+  optSum.id = 'wam-sum';
+  optSum.title = 'Click to change options and auto-read';
+  function updateSummary() {
+    const on = [opts.groups && 'groups', opts.channels && 'channels', opts.includeMuted && 'muted', opts.includeArchived && 'archived'].filter(Boolean);
+    const auto = [opts.autoReceive && 'on receive', opts.autoEvery && 'every ' + (opts.autoEvery === 60 ? '1 h' : opts.autoEvery + ' min')].filter(Boolean);
+    optSum.textContent = (on.length ? on.join(', ') : 'nothing selected') + '  ·  auto: ' + (auto.length ? auto.join(' + ') : 'off');
+  }
+  function applyMenu() {
+    menu.classList.toggle('open', !!opts.menuOpen);
+    gear.classList.toggle('on', !!opts.menuOpen);
+    optSum.style.display = opts.menuOpen ? 'none' : 'block';
+    updateSummary();
+  }
+  gear.onclick = (e) => { e.stopPropagation(); opts.menuOpen = !opts.menuOpen; saveOpts(); applyMenu(); };
+  optSum.onclick = gear.onclick;
+  panel.append(head, optSum, menu, summary, go, status, excHead, excSub, search, list);
   document.body.appendChild(panel);
 
   const addToggle = (label, key) => {
@@ -157,6 +191,7 @@
   addToggle('channels', 'channels');
   addToggle('muted', 'includeMuted');
   addToggle('archived', 'includeArchived');
+  applyMenu();
 
   // ------------------------------------------- mounting under "Unread DMs"
   function findMetaAI() {

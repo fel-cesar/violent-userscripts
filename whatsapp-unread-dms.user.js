@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         WhatsApp Web - Unread DMs
 // @namespace    local.wa-unread-dms
-// @version      0.8.1
+// @version      0.9.0
 // @description  Smart list: unread chats that are NOT groups, in the left rail under Meta AI
 // @match        https://web.whatsapp.com/*
 // @noframes
@@ -20,15 +20,15 @@
 
 (() => {
   'use strict';
-  const VERSION = '0.8.1'; // keep in sync with @version
+  const VERSION = '0.9.0'; // keep in sync with @version
 
   // ---------------------------------------------------------------- settings
   const KEY = 'wau-opts';
   const opts = Object.assign(
-    { includeMuted: true, includeArchived: false, savedOnly: false, markedOnly: false, markedFirst: true, sort: 'newest', tabTitle: true },
+    { includeMuted: true, includeArchived: false, savedOnly: false, markedOnly: false, markedFirst: true, sort: 'newest', tabTitle: true, menuOpen: false },
     (() => { try { return JSON.parse(localStorage.getItem(KEY)) || {}; } catch (_) { return {}; } })()
   );
-  const saveOpts = () => { try { localStorage.setItem(KEY, JSON.stringify(opts)); } catch (_) {} };
+  const saveOpts = () => { try { localStorage.setItem(KEY, JSON.stringify(opts)); } catch (_) {} try { updateSummary(); } catch (_) {} };
 
   // ------------------------------------------------------------------ styles
   const style = document.createElement('style');
@@ -49,6 +49,13 @@
   #wau-panel.open{display:flex}
   #wau-head{padding:10px 12px 6px;font-weight:600;display:flex;align-items:baseline;justify-content:space-between}
   .wau-ver{font:400 11px system-ui;color:var(--wau-muted)}
+  .wau-hr{display:flex;align-items:center;gap:8px}
+  #wau-gear{border:0;background:transparent;color:var(--wau-muted);cursor:pointer;border-radius:6px;padding:3px 5px;display:flex;align-items:center}
+  #wau-gear:hover,#wau-gear.on{background:var(--wau-hover);color:inherit}
+  #wau-menu{display:none;padding-bottom:2px}
+  #wau-menu.open{display:block}
+  #wau-sum{margin:-2px 12px 8px;font-size:11px;color:var(--wau-muted);cursor:pointer;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  #wau-sum:hover{color:inherit}
   #wau-search{margin:0 12px 8px;padding:7px 10px;border:0;border-radius:8px;background:var(--wau-input);color:inherit;font:14px system-ui;outline:none}
   #wau-search::placeholder{color:var(--wau-muted)}
   .wau-optrow{padding:4px 12px;font-size:12px;display:flex;flex-wrap:wrap;gap:4px 12px;align-items:center;color:var(--wau-muted)}
@@ -91,7 +98,15 @@
   const ver = document.createElement('span');
   ver.className = 'wau-ver';
   ver.textContent = 'v' + VERSION;
-  head.appendChild(ver);
+  const gear = document.createElement('button');
+  gear.id = 'wau-gear';
+  gear.type = 'button';
+  gear.title = 'Options';
+  gear.innerHTML = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/></svg>';
+  const hr = document.createElement('span');
+  hr.className = 'wau-hr';
+  hr.append(gear, ver);
+  head.appendChild(hr);
   const search = document.createElement('input');
   search.id = 'wau-search';
   search.type = 'search';
@@ -108,7 +123,26 @@
   const foot = document.createElement('div');
   foot.id = 'wau-foot';
   foot.textContent = 'Alt+Shift+U open/close  ·  ↑ ↓ move  ·  Enter open chat  ·  Esc close';
-  panel.append(head, search, row1, row2, sep, list, foot);
+  const menu = document.createElement('div');
+  menu.id = 'wau-menu';
+  menu.append(row1, row2);
+  const sum = document.createElement('div');
+  sum.id = 'wau-sum';
+  sum.title = 'Click to change filters and sorting';
+  const SORT_LABELS = { newest: 'newest first', oldest: 'oldest first', unread: 'most unread', name: 'name A-Z' };
+  function updateSummary() {
+    const on = [opts.includeMuted && 'muted', opts.includeArchived && 'archived', opts.savedOnly && 'saved only', opts.markedOnly && 'marked only'].filter(Boolean);
+    sum.textContent = (on.length ? 'Including: ' + on.join(', ') : 'No extras') + '  ·  ' + (SORT_LABELS[opts.sort] || opts.sort);
+  }
+  function applyMenu() {
+    menu.classList.toggle('open', !!opts.menuOpen);
+    gear.classList.toggle('on', !!opts.menuOpen);
+    sum.style.display = opts.menuOpen ? 'none' : 'block';
+    updateSummary();
+  }
+  gear.onclick = (e) => { e.stopPropagation(); opts.menuOpen = !opts.menuOpen; saveOpts(); applyMenu(); };
+  sum.onclick = gear.onclick;
+  panel.append(head, search, sum, menu, sep, list, foot);
   document.body.appendChild(panel);
 
   const addToggle = (parent, label, key, after) => {
@@ -139,6 +173,7 @@
   sortLbl.appendChild(sortSel);
   row2.appendChild(sortLbl);
   addToggle(row2, 'tab title count', 'tabTitle', () => { titleCount = all.length; applyTitle(); });
+  applyMenu();
 
   // ------------------------------------------------- mounting under Meta AI
   function findAnchor() {

@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         WhatsApp Web - Quality of Life
 // @namespace    local.wa-qol
-// @version      0.4.2
+// @version      0.5.0
 // @description  Small layout tweaks with a cog menu to switch each one on or off. Now: collapse the chat list (edge handle, hover peek, Alt+Shift+L)
 // @match        https://web.whatsapp.com/*
 // @noframes
@@ -19,7 +19,7 @@
 
 (() => {
   'use strict';
-  const VERSION = '0.4.2'; // keep in sync with @version
+  const VERSION = '0.5.0'; // keep in sync with @version
   const ANIM_MS = 180;
   const PEEK_DELAY = 150; // hover on the edge this long before the list slides in
   const PEEK_LEAVE = 350; // after the mouse leaves, wait this long before the list slides out
@@ -28,14 +28,16 @@
   const KEY = 'wqol-opts';
   // collapse: feature on/off · peek: hover peek
   // chatsToggle: the Chats icon (top left) toggles the list · narrow: let the chat shrink below WhatsApp's minimum width
+  // fixed/width: the expanded list has a fixed width (px) instead of 40% of the window
   // hidden (list currently collapsed) is NOT saved: WhatsApp always starts with the list visible.
   const opts = Object.assign(
-    { collapse: true, peek: true, chatsToggle: true, narrow: true },
+    { collapse: true, peek: true, chatsToggle: true, narrow: true, fixed: true, width: 380 },
     (() => { try { return JSON.parse(localStorage.getItem(KEY)) || {}; } catch (_) { return {}; } })()
   );
   opts.hidden = false;
+  if (!(opts.width >= 240 && opts.width <= 700)) opts.width = 380;
   const saveOpts = () => {
-    try { localStorage.setItem(KEY, JSON.stringify({ collapse: opts.collapse, peek: opts.peek, chatsToggle: opts.chatsToggle, narrow: opts.narrow })); } catch (_) {}
+    try { localStorage.setItem(KEY, JSON.stringify({ collapse: opts.collapse, peek: opts.peek, chatsToggle: opts.chatsToggle, narrow: opts.narrow, fixed: opts.fixed, width: opts.width })); } catch (_) {}
   };
   const isHidden = () => opts.collapse && opts.hidden; // the list is really collapsed
 
@@ -50,6 +52,7 @@
   [data-wqol-line="off"]{border-left-color:transparent!important;border-right-color:transparent!important;box-shadow:none!important}
   .wqol-rbtn{position:relative;width:40px;height:40px;border:0;background:transparent;border-radius:8px;cursor:pointer;display:flex;align-items:center;justify-content:center;color:var(--wqol-icon,#8696a0)}
   .wqol-rbtn:hover,.wqol-rbtn.active{background:rgba(134,150,160,.2)}
+  [data-wqol-col][data-wqol-fixed]:not([data-wqol-state]){flex:0 0 var(--wqol-fw)!important;flex-basis:var(--wqol-fw)!important;width:var(--wqol-fw)!important;max-width:var(--wqol-fw)!important;min-width:0!important}
   [data-wqol-col]{transition:flex-basis ${ANIM_MS}ms ease,max-width ${ANIM_MS}ms ease,width ${ANIM_MS}ms ease,min-width ${ANIM_MS}ms ease}
   [data-wqol-col][data-wqol-state="hidden"]{flex:0 0 0!important;flex-basis:0!important;width:0!important;min-width:0!important;max-width:0!important;padding:0!important;margin:0!important;overflow:hidden!important;border:0!important;box-shadow:none!important;visibility:hidden;transition:flex-basis ${ANIM_MS}ms ease,max-width ${ANIM_MS}ms ease,width ${ANIM_MS}ms ease,min-width ${ANIM_MS}ms ease,visibility 0s linear ${ANIM_MS}ms}
   [data-wqol-col][data-wqol-state="peek"]{position:fixed!important;top:0;bottom:0;left:var(--wqol-left)!important;width:var(--wqol-w)!important;max-width:none!important;min-width:0!important;flex:none!important;z-index:99990;box-shadow:8px 0 28px #0009;animation:wqol-in ${ANIM_MS}ms ease}
@@ -70,6 +73,7 @@
   .wqol-row small{display:block;color:var(--q-muted);font-size:11px;margin-top:1px}
   .wqol-sub{padding-left:34px;padding-top:5px;padding-bottom:5px;font-size:13px}
   .wqol-sub.dis{opacity:.4;pointer-events:none}
+  .wqol-row select{margin-left:6px;background:var(--q-hover);color:inherit;border:0;border-radius:6px;padding:1px 4px;font:12px system-ui}
   .wqol-foot{padding:6px 12px 10px;border-top:1px solid var(--q-line);font-size:11px;color:var(--q-muted)}`;
   document.head.appendChild(style);
 
@@ -120,8 +124,15 @@
     collapse: addRow('collapse', 'Collapse chat list', 'Handle on the divider and Alt+Shift+L hide it so the chat gets the full width.'),
     peek: addRow('peek', 'Hover peek', 'Point at the left edge while hidden to slide the list over the chat.', true),
     chatsToggle: addRow('chatsToggle', 'Chats icon toggles the list', 'Click Chats (top left) to hide or show the list. From another tab it just switches back to Chats.', true),
+    fixed: addRow('fixed', 'Fixed list width', 'The list keeps this width instead of 40% of the window, since a wider list is of no use.'),
     narrow: addRow('narrow', 'Narrow window', 'Lets the chat shrink below WhatsApp\'s minimum width (about 750px), so a side panel or small window does not clip it.'),
   };
+  const wsel = document.createElement('select');
+  [300, 340, 380, 420, 480, 560].forEach((v) => { const o = document.createElement('option'); o.value = v; o.textContent = v + 'px'; wsel.appendChild(o); });
+  wsel.value = String(opts.width);
+  if (wsel.value !== String(opts.width)) { const o = document.createElement('option'); o.value = opts.width; o.textContent = opts.width + 'px'; wsel.appendChild(o); wsel.value = String(opts.width); }
+  wsel.addEventListener('change', () => { opts.width = +wsel.value; saveOpts(); apply(); });
+  rows.fixed.row.firstElementChild.nextElementSibling.firstElementChild.appendChild(wsel);
   const foot = document.createElement('div');
   foot.className = 'wqol-foot';
   foot.textContent = 'More tweaks will show up here as switches.';
@@ -132,6 +143,7 @@
     for (const k of Object.keys(rows)) rows[k].cb.checked = !!opts[k];
     rows.peek.row.classList.toggle('dis', !opts.collapse);
     rows.chatsToggle.row.classList.toggle('dis', !opts.collapse);
+    wsel.disabled = !opts.fixed;
   }
 
   const isOpen = () => panel.classList.contains('open');
@@ -192,7 +204,9 @@
     geom.width = r.width;
     geom.ratio = row.width ? r.width / row.width : 0.4;
   }
-  const listWidth = () => Math.round((col.parentElement.getBoundingClientRect().width || window.innerWidth) * geom.ratio) || geom.width;
+  const rowWidth = () => col.parentElement.getBoundingClientRect().width || window.innerWidth;
+  // fixed: the fixed width, but never more than 60% of the window; otherwise WhatsApp's own share (~40%)
+  const listWidth = () => (opts.fixed ? Math.round(Math.min(opts.width, rowWidth() * 0.6)) : Math.round(rowWidth() * geom.ratio) || geom.width);
   // the peeking list stays usable in narrow windows: at least ~340px when there is room
   const peekWidth = () => Math.max(listWidth(), Math.min(340, innerWidth - geom.left - 24));
 
@@ -225,6 +239,8 @@
     if (!col || !col.parentElement) return;
     const row = col.parentElement;
     row.setAttribute('data-wqol-row', '');
+    document.documentElement.style.setProperty('--wqol-fw', 'min(' + opts.width + 'px, 60%)');
+    if (opts.fixed) { if (!col.hasAttribute('data-wqol-fixed')) col.setAttribute('data-wqol-fixed', ''); } else col.removeAttribute('data-wqol-fixed');
     if (opts.narrow) { if (!row.hasAttribute('data-wqol-narrow')) row.setAttribute('data-wqol-narrow', ''); unscroll(); }
     else row.removeAttribute('data-wqol-narrow');
   }

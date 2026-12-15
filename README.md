@@ -43,6 +43,7 @@ Small layout tweaks, each with its own switch in a cog menu (the cog at the bott
 - Collapse the chat list so the open chat gets the full width: a handle on the divider, or `Alt+Shift+L`. WhatsApp always starts with the list visible.
 - Hover peek: while the list is hidden, point at its edge and it slides over the chat; picking a chat closes it again.
 - The Chats icon (top left) also toggles the list; from another tab it just switches back to Chats.
+- Fixed list width (default 380px, adjustable in the menu) instead of 40% of the window, since a wider list is of no use.
 - Narrow window: lifts WhatsApp's minimum width (about 750px) so a side panel or small window no longer clips the chat.
 
 ## Updating

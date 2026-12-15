@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         WhatsApp Web - Quality of Life
 // @namespace    local.wa-qol
-// @version      0.4.1
+// @version      0.4.2
 // @description  Small layout tweaks with a cog menu to switch each one on or off. Now: collapse the chat list (edge handle, hover peek, Alt+Shift+L)
 // @match        https://web.whatsapp.com/*
 // @noframes
@@ -19,7 +19,7 @@
 
 (() => {
   'use strict';
-  const VERSION = '0.4.1'; // keep in sync with @version
+  const VERSION = '0.4.2'; // keep in sync with @version
   const ANIM_MS = 180;
   const PEEK_DELAY = 150; // hover on the edge this long before the list slides in
   const PEEK_LEAVE = 350; // after the mouse leaves, wait this long before the list slides out
@@ -46,13 +46,13 @@
   .wqol-sep{width:24px;height:1px;margin:5px 0 4px;background:rgba(134,150,160,.35)}
   #wqol-rail.wqol-float{position:fixed;right:16px;bottom:112px;z-index:99999;background:#00a884;border-radius:20px}
   .wqol-float .wqol-sep{display:none}
-  [data-wqol-row].wqol-narrow{min-width:0!important}
-  [data-wqol-line].wqol-line-off{border-left-color:transparent!important;border-right-color:transparent!important;box-shadow:none!important}
+  [data-wqol-row][data-wqol-narrow]{min-width:0!important}
+  [data-wqol-line="off"]{border-left-color:transparent!important;border-right-color:transparent!important;box-shadow:none!important}
   .wqol-rbtn{position:relative;width:40px;height:40px;border:0;background:transparent;border-radius:8px;cursor:pointer;display:flex;align-items:center;justify-content:center;color:var(--wqol-icon,#8696a0)}
   .wqol-rbtn:hover,.wqol-rbtn.active{background:rgba(134,150,160,.2)}
   [data-wqol-col]{transition:flex-basis ${ANIM_MS}ms ease,max-width ${ANIM_MS}ms ease,width ${ANIM_MS}ms ease,min-width ${ANIM_MS}ms ease}
-  [data-wqol-col].wqol-hidden{flex:0 0 0!important;flex-basis:0!important;width:0!important;min-width:0!important;max-width:0!important;padding:0!important;margin:0!important;overflow:hidden!important;border:0!important;box-shadow:none!important;visibility:hidden;transition:flex-basis ${ANIM_MS}ms ease,max-width ${ANIM_MS}ms ease,width ${ANIM_MS}ms ease,min-width ${ANIM_MS}ms ease,visibility 0s linear ${ANIM_MS}ms}
-  [data-wqol-col].wqol-peek{position:fixed!important;top:0;bottom:0;left:var(--wqol-left)!important;width:var(--wqol-w)!important;max-width:none!important;min-width:0!important;flex:none!important;z-index:99990;box-shadow:8px 0 28px #0009;animation:wqol-in ${ANIM_MS}ms ease}
+  [data-wqol-col][data-wqol-state="hidden"]{flex:0 0 0!important;flex-basis:0!important;width:0!important;min-width:0!important;max-width:0!important;padding:0!important;margin:0!important;overflow:hidden!important;border:0!important;box-shadow:none!important;visibility:hidden;transition:flex-basis ${ANIM_MS}ms ease,max-width ${ANIM_MS}ms ease,width ${ANIM_MS}ms ease,min-width ${ANIM_MS}ms ease,visibility 0s linear ${ANIM_MS}ms}
+  [data-wqol-col][data-wqol-state="peek"]{position:fixed!important;top:0;bottom:0;left:var(--wqol-left)!important;width:var(--wqol-w)!important;max-width:none!important;min-width:0!important;flex:none!important;z-index:99990;box-shadow:8px 0 28px #0009;animation:wqol-in ${ANIM_MS}ms ease}
   @keyframes wqol-in{from{transform:translateX(-14px);opacity:0}to{transform:none;opacity:1}}
   #wqol-edge{position:fixed;top:50%;width:30px;height:140px;margin-top:-70px;z-index:99995;display:none;align-items:center;justify-content:center;cursor:pointer;transition:left ${ANIM_MS}ms ease}
   #wqol-edge.on{display:flex}
@@ -184,7 +184,7 @@
   let peekTimer = 0, leaveTimer = 0;
 
   function measure() {
-    if (!col || col.classList.contains('wqol-hidden') || col.classList.contains('wqol-peek')) return;
+    if (!col || col.hasAttribute('data-wqol-state')) return;
     const r = col.getBoundingClientRect();
     const row = col.parentElement.getBoundingClientRect();
     if (r.width < 50) return;
@@ -202,11 +202,11 @@
     if (col) {
       if (hidden && peek) col.style.setProperty('--wqol-w', peekWidth() + 'px');
       col.style.setProperty('--wqol-left', geom.left + 'px');
-      col.classList.toggle('wqol-hidden', hidden && !peek);
-      col.classList.toggle('wqol-peek', hidden && peek);
+      if (hidden) col.setAttribute('data-wqol-state', peek ? 'peek' : 'hidden');
+      else col.removeAttribute('data-wqol-state');
       if (!hidden) setTimeout(() => { measure(); placeEdge(); }, ANIM_MS + 30);
     }
-    if (col && col.parentElement) col.parentElement.classList.toggle('wqol-narrow', !!opts.narrow);
+    syncRow();
     markLines(hidden);
 
     edgeI.innerHTML = `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="${hidden ? 'M9 5l7 7-7 7' : 'M15 5l-7 7 7 7'}"/></svg>`;
@@ -216,6 +216,24 @@
     placeEdge();
     ensureMounted();
   }
+
+  // The row that holds list + chat: WhatsApp forces min-width ~748px on it. With "Narrow window" on we lift
+  // that. Everything we set on WhatsApp's nodes is an attribute (React re-renders className and would wipe
+  // classes). If the row is wider than the window, the browser scrolls an overflow:hidden ancestor to reach a
+  // focused element (e.g. the message search box) and never scrolls back, so keep those ancestors at 0.
+  function syncRow() {
+    if (!col || !col.parentElement) return;
+    const row = col.parentElement;
+    row.setAttribute('data-wqol-row', '');
+    if (opts.narrow) { if (!row.hasAttribute('data-wqol-narrow')) row.setAttribute('data-wqol-narrow', ''); unscroll(); }
+    else row.removeAttribute('data-wqol-narrow');
+  }
+  function unscroll() {
+    for (let n = col && col.parentElement; n && n !== document.documentElement; n = n.parentElement) if (n.scrollLeft) n.scrollLeft = 0;
+  }
+  document.addEventListener('scroll', (e) => {
+    if (opts.narrow && col && e.target && e.target.contains && e.target !== document && e.target.contains(col)) unscroll();
+  }, true);
 
   // Overlay layers next to the column draw 1px borders at the list's left and right edges (the divider
   // between list and chat). They stay visible as a vertical line once the list is collapsed, so find
@@ -247,10 +265,10 @@
   function markLines(hidden) {
     if (hidden) {
       const found = findLines();
-      found.forEach((e) => { e.setAttribute('data-wqol-line', ''); e.classList.add('wqol-line-off'); });
+      found.forEach((e) => e.setAttribute('data-wqol-line', 'on'));
       lineEls = [...new Set([...lineEls.filter((e) => e.isConnected), ...found])];
-      lineEls.forEach((e) => e.classList.add('wqol-line-off'));
-    } else lineEls.forEach((e) => e.classList.remove('wqol-line-off'));
+      lineEls.forEach((e) => e.setAttribute('data-wqol-line', 'off'));
+    } else lineEls.forEach((e) => e.setAttribute('data-wqol-line', 'on'));
   }
 
   function placeEdge() {
@@ -362,10 +380,11 @@
     if (c && c !== col) {
       col = c;
       col.setAttribute('data-wqol-col', '');
-      col.parentElement.setAttribute('data-wqol-row', '');
       measure(); // first sight: the column is still in its natural position, even if we collapse next
       apply();
     }
+    syncRow();
+    if (col && col.isConnected) { const st = isHidden() ? (peek ? 'peek' : 'hidden') : null; if (st ? col.getAttribute('data-wqol-state') !== st : col.hasAttribute('data-wqol-state')) apply(); }
     placeEdge();
   }
   const queueMount = () => { if (!mountQueued) { mountQueued = true; requestAnimationFrame(ensureMounted); } };

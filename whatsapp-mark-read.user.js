@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         WhatsApp Web - Mark groups & channels read
 // @namespace    local.wa-mark-read
-// @version      0.1.0
+// @version      0.1.1
 // @description  Rail button under "Unread DMs": mark all groups and channels as read, with a keep-unread exceptions list
 // @match        https://web.whatsapp.com/*
 // @noframes
@@ -216,6 +216,16 @@
   const pending = () => rows.filter((r) => r.unread > 0 && kindOn(r) && (opts.includeMuted || !r.muted) && (opts.includeArchived || !r.archived) && !opts.exceptions[r.id]);
 
   // ------------------------------------------------------------------ marking
+  async function markGroup(t) {
+    await WPP.chat.markIsRead(t.id);
+    await sleep(250);
+    if (t.raw.unreadCount > 0) {
+      // community announcement groups can hold hidden system notices that markIsRead ignores
+      await window.require('WAWebUpdateUnreadChatAction').markSeen(t.raw);
+      await sleep(400);
+      if (t.raw.unreadCount > 0) throw new Error('still unread');
+    }
+  }
   async function markChannel(m) {
     const U = window.require('WAWebUpdateUnreadChatAction');
     // same action WhatsApp uses for chats; signature differs between versions, so try both forms
@@ -238,7 +248,7 @@
       const t = targets[i];
       status.textContent = `Marking ${i + 1} of ${targets.length}...`;
       try {
-        if (t.kind === 'Group') await WPP.chat.markIsRead(t.id);
+        if (t.kind === 'Group') await markGroup(t);
         else await markChannel(t.raw);
         ok++;
       } catch (err) {

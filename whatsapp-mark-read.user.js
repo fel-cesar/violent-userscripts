@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         WhatsApp Web - Mark groups & channels read
 // @namespace    local.wa-mark-read
-// @version      0.2.0
+// @version      0.3.0
 // @description  Rail button under "Unread DMs": mark all groups and channels as read, with a keep-unread exceptions list
 // @match        https://web.whatsapp.com/*
 // @noframes
@@ -19,11 +19,13 @@
 
 (() => {
   'use strict';
+  const VERSION = '0.3.0'; // keep in sync with @version
+  const DEBOUNCE_MS = 4000; // auto-read on receive waits for this much quiet before marking
 
   // ---------------------------------------------------------------- settings
   const KEY = 'wam-opts';
   const opts = Object.assign(
-    { groups: true, channels: true, includeMuted: true, includeArchived: true, exceptions: {} },
+    { groups: true, channels: true, includeMuted: true, includeArchived: true, autoReceive: false, autoEvery: 0, exceptions: {} },
     (() => { try { return JSON.parse(localStorage.getItem(KEY)) || {}; } catch (_) { return {}; } })()
   );
   if (!opts.exceptions || typeof opts.exceptions !== 'object') opts.exceptions = {};
@@ -46,7 +48,12 @@
   #wam-panel{position:fixed;z-index:99999;width:360px;display:none;flex-direction:column;border-radius:12px;box-shadow:0 4px 20px #0007;font:14px system-ui;overflow:hidden;background:#202c33;color:#e9edef;--wam-line:#2a3942;--wam-muted:#8696a0;--wam-hover:#2a3942;--wam-input:#2a3942}
   #wam-panel.wam-light{background:#fff;color:#111b21;--wam-line:#e9edef;--wam-muted:#667781;--wam-hover:#f0f2f5;--wam-input:#f0f2f5}
   #wam-panel.open{display:flex}
-  #wam-head{padding:10px 12px 6px;font-weight:600}
+  #wam-head{padding:10px 12px 6px;font-weight:600;display:flex;align-items:baseline;justify-content:space-between}
+  .wam-ver{font:400 11px system-ui;color:var(--wam-muted)}
+  #wam-auto{padding:8px 12px;border-top:1px solid var(--wam-line);font-size:12px;display:flex;flex-direction:column;gap:6px}
+  #wam-auto label{display:flex;align-items:center;gap:6px}
+  #wam-auto select{background:var(--wam-input);color:inherit;border:0;border-radius:6px;padding:2px 4px;font:12px system-ui}
+  #wam-auto .wam-note{color:var(--wam-muted);font-size:11px}
   .wam-optrow{padding:4px 12px;font-size:12px;display:flex;flex-wrap:wrap;gap:4px 12px;align-items:center;color:var(--wam-muted)}
   .wam-optrow label{display:flex;align-items:center;gap:4px;white-space:nowrap}
   #wam-summary{padding:8px 12px 4px;font-size:13px}
@@ -73,7 +80,7 @@
   const btn = document.createElement('button');
   btn.id = 'wam-btn';
   btn.type = 'button';
-  btn.title = 'Mark groups & channels as read';
+  btn.title = 'Mark groups & channels as read v' + VERSION;
   btn.setAttribute('aria-label', 'Mark groups and channels as read');
   btn.innerHTML = `<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.5 13l4 4L14 8"/><path d="M10 15.5l1.5 1.5L21 7"/></svg>`;
   const count = document.createElement('span');
@@ -85,6 +92,10 @@
   const head = document.createElement('div');
   head.id = 'wam-head';
   head.textContent = 'Mark groups & channels as read';
+  const ver = document.createElement('span');
+  ver.className = 'wam-ver';
+  ver.textContent = 'v' + VERSION;
+  head.appendChild(ver);
   const optRow = document.createElement('div');
   optRow.className = 'wam-optrow';
   const summary = document.createElement('div');
@@ -107,7 +118,30 @@
   search.autocomplete = 'off';
   const list = document.createElement('div');
   list.id = 'wam-list';
-  panel.append(head, optRow, summary, go, status, excHead, excSub, search, list);
+  const autoBox = document.createElement('div');
+  autoBox.id = 'wam-auto';
+  const recvLbl = document.createElement('label');
+  const recvCb = document.createElement('input');
+  recvCb.type = 'checkbox';
+  recvCb.checked = !!opts.autoReceive;
+  recvCb.onchange = () => { opts.autoReceive = recvCb.checked; saveOpts(); lastAutoSig = ''; checkAuto(); };
+  recvLbl.append(recvCb, ' Auto-read on receive (after a short pause)');
+  const everyLbl = document.createElement('label');
+  const everySel = document.createElement('select');
+  [[0, 'Off'], [5, '5 min'], [15, '15 min'], [30, '30 min'], [60, '1 hour']].forEach(([v, t]) => {
+    const o = document.createElement('option');
+    o.value = String(v); o.textContent = t;
+    everySel.appendChild(o);
+  });
+  everySel.value = String(opts.autoEvery);
+  if (everySel.value !== String(opts.autoEvery)) everySel.value = '0';
+  everySel.onchange = () => { opts.autoEvery = Number(everySel.value) || 0; saveOpts(); lastTimed = Date.now(); };
+  everyLbl.append('Auto-read every ', everySel);
+  const autoNote = document.createElement('div');
+  autoNote.className = 'wam-note';
+  autoNote.textContent = 'Uses the filters and exceptions above. Sends read receipts automatically.';
+  autoBox.append(recvLbl, everyLbl, autoNote);
+  panel.append(head, optRow, summary, go, status, autoBox, excHead, excSub, search, list);
   document.body.appendChild(panel);
 
   const addToggle = (label, key) => {
@@ -282,6 +316,39 @@
   }
   go.onclick = markAll;
 
+  // ------------------------------------------------------------- auto-read
+  let lastAutoSig = '';
+  let lastTimed = Date.now();
+  let debTimer = null;
+  const stamp = () => new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+  async function autoRun(reason) {
+    if (running || !ready || !pending().length) return;
+    await markAll();
+    status.textContent = `Auto (${reason}, ${stamp()}): ` + status.textContent;
+  }
+  // called after every refresh: when the set of pending unread changes, wait for quiet, then mark
+  function checkAuto() {
+    if (!opts.autoReceive || !ready) return;
+    const p = pending();
+    const sig = p.map((r) => r.id + ':' + r.unread).join(',');
+    if (!sig) { lastAutoSig = ''; return; }
+    if (sig === lastAutoSig) return; // unchanged (e.g. a chat that failed to mark): do not loop
+    lastAutoSig = sig;
+    clearTimeout(debTimer);
+    debTimer = setTimeout(() => autoRun('on receive'), DEBOUNCE_MS);
+  }
+  setInterval(() => {
+    if (opts.autoEvery && Date.now() - lastTimed >= opts.autoEvery * 60000) {
+      lastTimed = Date.now();
+      autoRun('timer');
+    }
+  }, 15000);
+  let hooked = false;
+  function hookEvents() {
+    if (hooked) return;
+    try { WPP.on('chat.new_message', () => setTimeout(refresh, 600)); hooked = true; } catch (_) { /* polling covers it */ }
+  }
+
   // ---------------------------------------------------------------- rendering
   let lastSig = '';
 
@@ -391,6 +458,8 @@
     busy = true;
     try {
       rows = await loadRows();
+      hookEvents();
+      checkAuto();
       if (status.textContent.startsWith('Waiting')) status.textContent = '';
       renderAll();
     } catch (err) {

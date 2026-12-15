@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         WhatsApp Web - Unread DMs
 // @namespace    local.wa-unread-dms
-// @version      0.8.0
+// @version      0.8.1
 // @description  Smart list: unread chats that are NOT groups, in the left rail under Meta AI
 // @match        https://web.whatsapp.com/*
 // @noframes
@@ -20,6 +20,7 @@
 
 (() => {
   'use strict';
+  const VERSION = '0.8.1'; // keep in sync with @version
 
   // ---------------------------------------------------------------- settings
   const KEY = 'wau-opts';
@@ -46,7 +47,8 @@
   #wau-panel{position:fixed;z-index:99999;width:360px;display:none;flex-direction:column;border-radius:12px;box-shadow:0 4px 20px #0007;font:14px system-ui;overflow:hidden;background:#202c33;color:#e9edef;--wau-line:#2a3942;--wau-muted:#8696a0;--wau-hover:#2a3942;--wau-sel:#374248;--wau-input:#2a3942}
   #wau-panel.wau-light{background:#fff;color:#111b21;--wau-line:#e9edef;--wau-muted:#667781;--wau-hover:#f0f2f5;--wau-sel:#e2e8eb;--wau-input:#f0f2f5}
   #wau-panel.open{display:flex}
-  #wau-head{padding:10px 12px 6px;font-weight:600}
+  #wau-head{padding:10px 12px 6px;font-weight:600;display:flex;align-items:baseline;justify-content:space-between}
+  .wau-ver{font:400 11px system-ui;color:var(--wau-muted)}
   #wau-search{margin:0 12px 8px;padding:7px 10px;border:0;border-radius:8px;background:var(--wau-input);color:inherit;font:14px system-ui;outline:none}
   #wau-search::placeholder{color:var(--wau-muted)}
   .wau-optrow{padding:4px 12px;font-size:12px;display:flex;flex-wrap:wrap;gap:4px 12px;align-items:center;color:var(--wau-muted)}
@@ -74,7 +76,7 @@
   const btn = document.createElement('button');
   btn.id = 'wau-btn';
   btn.type = 'button';
-  btn.title = 'Unread (non-group)  -  Alt+Shift+U';
+  btn.title = 'Unread (non-group) v' + VERSION + '  -  Alt+Shift+U';
   btn.setAttribute('aria-label', 'Unread non-group chats');
   btn.innerHTML = `<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5h16v11H9l-5 4z"/><circle cx="15.5" cy="10.5" r="1.6" fill="currentColor" stroke="none"/><circle cx="9.5" cy="10.5" r="1.6" fill="currentColor" stroke="none"/></svg>`;
   const count = document.createElement('span');
@@ -86,6 +88,10 @@
   const head = document.createElement('div');
   head.id = 'wau-head';
   head.textContent = 'Unread (non-group)';
+  const ver = document.createElement('span');
+  ver.className = 'wau-ver';
+  ver.textContent = 'v' + VERSION;
+  head.appendChild(ver);
   const search = document.createElement('input');
   search.id = 'wau-search';
   search.type = 'search';

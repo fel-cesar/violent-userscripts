@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         WhatsApp Web - Unread DMs
 // @namespace    local.wa-unread-dms
-// @version      0.7.0
+// @version      0.8.0
 // @description  Smart list: unread chats that are NOT groups, in the left rail under Meta AI
 // @match        https://web.whatsapp.com/*
 // @noframes
@@ -36,6 +36,12 @@
   #wau-rail.wau-float{position:fixed;right:16px;bottom:16px;z-index:99999;background:#00a884;border-radius:20px}
   #wau-btn{position:relative;width:40px;height:40px;border:0;background:transparent;border-radius:8px;cursor:pointer;display:flex;align-items:center;justify-content:center;color:var(--wau-icon,#8696a0)}
   #wau-btn:hover,#wau-btn.active{background:rgba(134,150,160,.2)}
+  #wau-rail.wau-loading #wau-count{display:none!important}
+  #wau-rail.wau-loading #wau-btn{opacity:.55}
+  #wau-rail.wau-loading::after{content:'';position:absolute;inset:5px;border:2px solid transparent;border-top-color:#00a884;border-radius:50%;animation:wau-spin .8s linear infinite;pointer-events:none}
+  @keyframes wau-spin{to{transform:rotate(360deg)}}
+  .wau-loadmsg{padding:22px 16px;color:var(--wau-muted);text-align:center;display:flex;align-items:center;justify-content:center;gap:10px}
+  .wau-spinner{width:16px;height:16px;border:2px solid var(--wau-line);border-top-color:#00a884;border-radius:50%;animation:wau-spin .8s linear infinite}
   #wau-count{position:absolute;top:1px;right:-2px;min-width:16px;height:16px;padding:0 4px;box-sizing:border-box;border-radius:8px;background:#00a884;color:#111b21;font:700 10px/16px system-ui;text-align:center;display:none}
   #wau-panel{position:fixed;z-index:99999;width:360px;display:none;flex-direction:column;border-radius:12px;box-shadow:0 4px 20px #0007;font:14px system-ui;overflow:hidden;background:#202c33;color:#e9edef;--wau-line:#2a3942;--wau-muted:#8696a0;--wau-hover:#2a3942;--wau-sel:#374248;--wau-input:#2a3942}
   #wau-panel.wau-light{background:#fff;color:#111b21;--wau-line:#e9edef;--wau-muted:#667781;--wau-hover:#f0f2f5;--wau-sel:#e2e8eb;--wau-input:#f0f2f5}
@@ -137,10 +143,17 @@
     return n; // the 40x40 item inside the nav rail group
   }
 
+  // WhatsApp's splash screen has no side rail yet: stay hidden until the app UI exists
+  const appLoaded = () => !!document.querySelector('[data-testid="navbar-primary-section"], #pane-side');
+
   let mountQueued = false;
   function ensureMounted() {
     mountQueued = false;
     const anchor = findAnchor();
+    if (!anchor && !appLoaded()) {
+      if (rail.isConnected) rail.remove();
+      return;
+    }
     if (anchor) {
       if (rail.previousElementSibling !== anchor || rail.parentElement !== anchor.parentElement) anchor.after(rail);
       rail.classList.remove('wau-float');
@@ -177,6 +190,7 @@
   }
 
   function setOpen(open) {
+    if (open && !rail.isConnected) return; // still on the splash screen
     if (open) {
       placePanel();
       search.value = '';
@@ -268,9 +282,14 @@
   let titleCount = 0;
   let selectedId = null;
   let lastSig = '';
+  let ready = false;     // true once WhatsApp has handed over its chat list
+  const setLoading = () => rail.classList.toggle('wau-loading', !ready);
+  setLoading();
+  setTimeout(() => { if (!ready) { ready = true; setLoading(); if (isOpen()) render(); } }, 30000); // empty account: stop spinning
 
   async function getChats() {
     const chats = await WPP.chat.list({ onlyUsers: true });
+    if (chats.length && !ready) { ready = true; setLoading(); lastSig = ''; }
     return chats
       .filter((c) => !c.isGroup && isUnread(c))
       .filter((c) => opts.includeArchived || !c.archive)
@@ -321,6 +340,17 @@
   }
 
   function render() {
+    if (!ready) {
+      if (lastSig === 'loading') return;
+      lastSig = 'loading';
+      const m = document.createElement('div');
+      m.className = 'wau-loadmsg';
+      const sp = document.createElement('div');
+      sp.className = 'wau-spinner';
+      m.append(sp, 'Loading chats...');
+      list.replaceChildren(m);
+      return;
+    }
     const rows = view();
     if (!rows.some((r) => idOf(r.c) === selectedId)) selectedId = rows[0] ? idOf(rows[0].c) : null;
     const sig = rows.map((r) => [idOf(r.c), r.c.unreadCount, r.c.t, r.name, r.push, r.preview].join('|')).join('\n') + '#' + selectedId;

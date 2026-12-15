@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         WhatsApp Web - Mark groups & channels read
 // @namespace    local.wa-mark-read
-// @version      0.1.1
+// @version      0.2.0
 // @description  Rail button under "Unread DMs": mark all groups and channels as read, with a keep-unread exceptions list
 // @match        https://web.whatsapp.com/*
 // @noframes
@@ -36,6 +36,12 @@
   #wam-rail.wam-float{position:fixed;right:16px;bottom:64px;z-index:99999;background:#00a884;border-radius:20px}
   #wam-btn{position:relative;width:40px;height:40px;border:0;background:transparent;border-radius:8px;cursor:pointer;display:flex;align-items:center;justify-content:center;color:var(--wam-icon,#8696a0)}
   #wam-btn:hover,#wam-btn.active{background:rgba(134,150,160,.2)}
+  #wam-rail.wam-loading #wam-count{display:none!important}
+  #wam-rail.wam-loading #wam-btn{opacity:.55}
+  #wam-rail.wam-loading::after{content:'';position:absolute;inset:5px;border:2px solid transparent;border-top-color:#00a884;border-radius:50%;animation:wam-spin .8s linear infinite;pointer-events:none}
+  @keyframes wam-spin{to{transform:rotate(360deg)}}
+  .wam-loadmsg{padding:22px 16px;color:var(--wam-muted);text-align:center;display:flex;align-items:center;justify-content:center;gap:10px}
+  .wam-spinner{width:16px;height:16px;border:2px solid var(--wam-line);border-top-color:#00a884;border-radius:50%;animation:wam-spin .8s linear infinite}
   #wam-count{position:absolute;top:1px;right:-2px;min-width:16px;height:16px;padding:0 4px;box-sizing:border-box;border-radius:8px;background:#8696a0;color:#111b21;font:700 10px/16px system-ui;text-align:center;display:none}
   #wam-panel{position:fixed;z-index:99999;width:360px;display:none;flex-direction:column;border-radius:12px;box-shadow:0 4px 20px #0007;font:14px system-ui;overflow:hidden;background:#202c33;color:#e9edef;--wam-line:#2a3942;--wam-muted:#8696a0;--wam-hover:#2a3942;--wam-input:#2a3942}
   #wam-panel.wam-light{background:#fff;color:#111b21;--wam-line:#e9edef;--wam-muted:#667781;--wam-hover:#f0f2f5;--wam-input:#f0f2f5}
@@ -127,9 +133,16 @@
     return n;
   }
 
+  // WhatsApp's splash screen has no side rail yet: stay hidden until the app UI exists
+  const appLoaded = () => !!document.querySelector('[data-testid="navbar-primary-section"], #pane-side');
+
   let mountQueued = false;
   function ensureMounted() {
     mountQueued = false;
+    if (!appLoaded() && !document.querySelector('#wau-rail')) {
+      if (rail.isConnected) rail.remove();
+      return;
+    }
     const dms = document.querySelector('#wau-rail');
     const dmsInRail = dms && !dms.classList.contains('wau-float');
     const target = dmsInRail ? dms : (dms ? null : findMetaAI());
@@ -169,6 +182,7 @@
   }
 
   function setOpen(open) {
+    if (open && !rail.isConnected) return; // still on the splash screen
     if (open) { placePanel(); search.value = ''; lastSig = ''; }
     panel.classList.toggle('open', open);
     btn.classList.toggle('active', open);
@@ -197,11 +211,16 @@
     } catch (_) { return []; }
   }
 
+  let ready = false; // true once WhatsApp has handed over its chat list
+  const setLoading = () => rail.classList.toggle('wam-loading', !ready);
+  setLoading();
+  setTimeout(() => { if (!ready) { ready = true; setLoading(); lastSig = ''; renderAll(); } }, 30000); // empty account: stop spinning
   let rows = []; // every group + channel: { id, name, kind, unread, muted, archived, raw }
 
   async function loadRows() {
     const out = [];
     const chats = await WPP.chat.list();
+    if (chats.length && !ready) { ready = true; setLoading(); lastSig = ''; }
     for (const c of chats) {
       if (!c.isGroup) continue;
       out.push({ id: idOf(c), name: nameOf(c), kind: 'Group', unread: unreadN(c), muted: !!(c.mute && c.mute.isMuted), archived: !!c.archive, raw: c });
@@ -312,6 +331,19 @@
     summary.textContent = `${g} group${g === 1 ? '' : 's'} and ${c} channel${c === 1 ? '' : 's'} with unread` + (skipped ? ` (${skipped} kept unread by exceptions)` : '');
     go.disabled = running || !p.length;
     go.textContent = running ? 'Working...' : (p.length ? `Mark ${p.length} as read` : 'Nothing to mark');
+    if (!ready) {
+      go.disabled = true;
+      go.textContent = 'Loading...';
+      if (!isOpen() || lastSig === 'loading') return;
+      lastSig = 'loading';
+      const m = document.createElement('div');
+      m.className = 'wam-loadmsg';
+      const sp = document.createElement('div');
+      sp.className = 'wam-spinner';
+      m.append(sp, 'Loading chats...');
+      list.replaceChildren(m);
+      return;
+    }
     if (!isOpen()) return;
 
     const q = norm(search.value.trim());
@@ -355,7 +387,7 @@
   let busy = false;
   async function refresh() {
     if (busy || running) return;
-    if (!window.WPP || !WPP.isReady) { go.disabled = true; status.textContent = 'Waiting for WA-JS (needs the Unread DMs script)...'; return; }
+    if (!window.WPP || !WPP.isReady) { go.disabled = true; status.textContent = 'Waiting for WA-JS (needs the Unread DMs script)...'; renderAll(); return; }
     busy = true;
     try {
       rows = await loadRows();

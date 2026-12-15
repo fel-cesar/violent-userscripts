@@ -2,6 +2,8 @@
 
 [English](README.md) | [Português (BR)](README.pt-BR.md)
 
+[![Star](https://img.shields.io/github/stars/fel-cesar/violent-userscripts?style=social&label=Star)](https://github.com/fel-cesar/violent-userscripts) [![Follow @fel-cesar](https://img.shields.io/github/followers/fel-cesar?style=social&label=Follow%20%40fel-cesar)](https://github.com/fel-cesar)
+
 Personal [Violentmonkey](https://violentmonkey.github.io/) userscripts for WhatsApp Web.
 
 > Click an install button below with Violentmonkey enabled and it opens Violentmonkey's install page. Confirm, then reload WhatsApp Web.

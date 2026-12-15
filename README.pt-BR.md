@@ -1,0 +1,44 @@
+# violent-userscripts
+
+[English](README.md) | [Português (BR)](README.pt-BR.md)
+
+Userscripts pessoais do [Violentmonkey](https://violentmonkey.github.io/) para o WhatsApp Web.
+
+> Clique em um botão de instalação abaixo com o Violentmonkey ativado: ele abre a página de instalação do Violentmonkey. Confirme e recarregue o WhatsApp Web.
+
+## Scripts
+
+### WhatsApp Web - Unread DMs (mensagens diretas não lidas)
+
+[![Install with Violentmonkey](https://img.shields.io/badge/Unread%20DMs-Install%20with%20Violentmonkey-00a884?style=for-the-badge)](https://raw.githubusercontent.com/fel-cesar/violent-userscripts/main/whatsapp-unread-dms.user.js)
+
+Adiciona uma lista "Unread (non-group)" (não lidas, sem grupos) abaixo do Meta AI na barra lateral do WhatsApp Web.
+
+- Busca, ordenação (mais recentes, mais antigas, mais não lidas, nome), prévia das mensagens e contagem no título da aba.
+- Filtros em um menu de opções recolhível: silenciadas, arquivadas, só contatos salvos, só marcadas, marcadas primeiro.
+- Conversas que você marcou como "Marcar como não lida" têm um selo azul, e contatos não salvos mostram o `~nome` abaixo do número.
+- Teclado: `Alt+Shift+U` abre, as setas navegam, `Enter` abre a conversa e `Esc` fecha.
+
+### WhatsApp Web - Mark groups & channels read (marcar grupos e canais como lidos)
+
+[![Install with Violentmonkey](https://img.shields.io/badge/Mark%20read-Install%20with%20Violentmonkey-00a884?style=for-the-badge)](https://raw.githubusercontent.com/fel-cesar/violent-userscripts/main/whatsapp-mark-read.user.js)
+
+Adiciona um botão na barra lateral, abaixo do Unread DMs.
+
+- Um clique abre um painel, e um segundo clique em "Mark N as read" marca como lidos todos os grupos e canais não lidos.
+- Exceções: conversas que você quer manter não lidas (lista recolhível, com o estado lembrado).
+- Opções (menu recolhível): incluir grupos, canais, silenciados e arquivados.
+- Leitura automática opcional: ao receber mensagens (com um pequeno atraso para agrupar) e/ou a cada 5 min até 1 hora. Desligada por padrão.
+- **Requer o script Unread DMs instalado**, pois é ele que carrega o WA-JS.
+
+## Atualização
+
+Cada script tem `@updateURL` / `@downloadURL` apontando para este repositório, então o Violentmonkey o atualiza sozinho (por padrão, cerca de uma vez por dia),
+ou use "Check for updates" (verificar atualizações) no painel dele e depois recarregue o WhatsApp Web. Cada painel mostra a versão em execução no canto superior direito.
+
+## Observações
+
+- O Unread DMs usa o [WA-JS](https://github.com/wppconnect-team/wa-js), fixado em `@require`. O Mark read reaproveita essa biblioteca em vez de carregá-la de novo.
+- Os dois scripts rodam apenas dentro da sua própria aba logada do WhatsApp Web; nada é enviado para outro lugar.
+- Marcar um grupo como lido envia confirmação de leitura, exatamente como abrir o grupo. A leitura automática faz isso sozinha.
+- Aumente o `@version` no cabeçalho do script (e a constante `VERSION`) a cada mudança para que a atualização seja detectada.

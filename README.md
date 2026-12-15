@@ -1,21 +1,44 @@
 # violent-userscripts
 
-Personal [Violentmonkey](https://violentmonkey.github.io/) userscripts.
+[English](README.md) | [Português (BR)](README.pt-BR.md)
+
+Personal [Violentmonkey](https://violentmonkey.github.io/) userscripts for WhatsApp Web.
+
+> Click an install button below with Violentmonkey enabled and it opens Violentmonkey's install page. Confirm, then reload WhatsApp Web.
 
 ## Scripts
 
-| Script | What it does | Install |
-| --- | --- | --- |
-| WhatsApp Web - Unread DMs | Adds an "Unread (non-group)" list under Meta AI in the WhatsApp Web side rail, with search, sort, filters (muted, archived, saved only, marked only), message previews and a tab-title count. | [Install](https://raw.githubusercontent.com/fel-cesar/violent-userscripts/main/whatsapp-unread-dms.user.js) |
-| WhatsApp Web - Mark groups & channels read | Adds a rail button under the Unread DMs one. One click (after a confirmation panel) marks all groups and channels as read, with a keep-unread exceptions list, toggles for groups, channels, muted and archived, and optional auto-read (on receive with a short debounce, or every 5 min to 1 hour). Needs the Unread DMs script installed, because that one loads WA-JS. | [Install](https://raw.githubusercontent.com/fel-cesar/violent-userscripts/main/whatsapp-mark-read.user.js) |
+### WhatsApp Web - Unread DMs
 
-Opening an install link with Violentmonkey enabled shows its install page. Each script has `@updateURL` / `@downloadURL`
-pointing at this repo, so Violentmonkey updates it automatically (or use "Check for updates" in its dashboard).
+[![Install with Violentmonkey](https://img.shields.io/badge/Unread%20DMs-Install%20with%20Violentmonkey-00a884?style=for-the-badge)](https://raw.githubusercontent.com/fel-cesar/violent-userscripts/main/whatsapp-unread-dms.user.js)
+
+Adds an "Unread (non-group)" list under Meta AI in the WhatsApp Web side rail.
+
+- Search, sort (newest, oldest, most unread, name), message previews and a tab-title count.
+- Filters in a collapsible options menu: muted, archived, saved only, marked only, marked first.
+- Chats you flagged "Mark as unread" show a blue badge, and unsaved contacts show their `~name` under the number.
+- Keyboard: `Alt+Shift+U` opens it, arrows move, `Enter` opens the chat, `Esc` closes.
+
+### WhatsApp Web - Mark groups & channels read
+
+[![Install with Violentmonkey](https://img.shields.io/badge/Mark%20read-Install%20with%20Violentmonkey-00a884?style=for-the-badge)](https://raw.githubusercontent.com/fel-cesar/violent-userscripts/main/whatsapp-mark-read.user.js)
+
+Adds a rail button under the Unread DMs one.
+
+- One click opens a panel, and a second click on "Mark N as read" marks all unread groups and channels as read.
+- Exceptions: chats you want to keep unread (collapsible list, remembered).
+- Options (collapsible menu): include groups, channels, muted, archived.
+- Optional auto-read: when messages arrive (short debounce) and/or every 5 min to 1 hour. Off by default.
+- **Needs the Unread DMs script installed**, because that one loads WA-JS.
+
+## Updating
+
+Each script has `@updateURL` / `@downloadURL` pointing at this repo, so Violentmonkey updates it on its own schedule (about once a day by default),
+or use "Check for updates" in its dashboard, then reload WhatsApp Web. Each panel shows its running version at the top right.
 
 ## Notes
 
 - The Unread DMs script uses [WA-JS](https://github.com/wppconnect-team/wa-js), pinned in `@require`. The Mark read script reuses it instead of loading it a second time.
 - Both scripts run only inside your own logged-in WhatsApp Web tab; nothing is sent anywhere else.
-- Marking a group as read sends read receipts exactly like opening it would. Auto-read is off by default and does this automatically.
-- Each panel shows its running version (top right), so you can check that an update was picked up.
-- Bump `@version` in a script's header on every change so updates are picked up.
+- Marking a group as read sends read receipts exactly like opening it would. Auto-read does this automatically.
+- Bump `@version` in a script's header (and its `VERSION` constant) on every change so updates are picked up.

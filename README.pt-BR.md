@@ -70,3 +70,7 @@ ou use "Check for updates" (verificar atualizações) no painel dele e depois re
 - Todos os scripts rodam apenas dentro da sua própria aba logada do WhatsApp Web; nada é enviado para outro lugar.
 - Marcar um grupo como lido envia confirmação de leitura, exatamente como abrir o grupo. A leitura automática faz isso sozinha.
 - Aumente o `@version` no cabeçalho do script (e a constante `VERSION`) a cada mudança para que a atualização seja detectada.
+
+## Licença
+
+Uso, cópia e modificação livres sob a [Licença MIT](LICENSE): mantenha o aviso de copyright e dê o crédito ao autor (Felipe Cesar). **Use por sua conta e risco**: os scripts são fornecidos como estão, sem garantia. Eles automatizam partes da sua própria aba do WhatsApp Web, então você é responsável pelo uso (por exemplo, marcar grupos como lidos envia confirmação de leitura).

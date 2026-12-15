@@ -70,3 +70,7 @@ or use "Check for updates" in its dashboard, then reload WhatsApp Web. Each pane
 - All scripts run only inside your own logged-in WhatsApp Web tab; nothing is sent anywhere else.
 - Marking a group as read sends read receipts exactly like opening it would. Auto-read does this automatically.
 - Bump `@version` in a script's header (and its `VERSION` constant) on every change so updates are picked up.
+
+## License
+
+Free to use, copy and modify under the [MIT License](LICENSE): keep the copyright notice and credit the author (Felipe Cesar). **Use at your own risk**: the scripts are provided as is, with no warranty. They automate parts of your own WhatsApp Web tab, so you are responsible for how you use them (for example, marking groups as read sends read receipts).

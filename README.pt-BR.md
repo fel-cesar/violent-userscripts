@@ -6,8 +6,21 @@
 
 Userscripts pessoais do [Violentmonkey](https://violentmonkey.github.io/) para o WhatsApp Web.
 
-> Clique em um botão de instalação abaixo com o Violentmonkey ativado: ele abre a página de instalação do Violentmonkey. Confirme e recarregue o WhatsApp Web.
-> O GitHub abre os links na mesma aba; para botões que abrem em nova aba, use a [página de instalação](https://fel-cesar.github.io/violent-userscripts/).
+> [!IMPORTANT]
+> **Você precisa ter o [Violentmonkey](https://violentmonkey.github.io/) instalado primeiro.** Estes scripts não fazem nada sozinhos: eles rodam por meio dessa extensão gratuita do navegador.
+> Recomendamos o Violentmonkey em vez do Tampermonkey por ser gratuito e de código aberto (FOSS), então qualquer pessoa pode inspecionar exatamente o que a extensão faz.
+> Instale no [Chrome / navegadores Chromium](https://chrome.google.com/webstore/detail/violent-monkey/jinjaccalgkegednnccohejagnlnfdag) · [Firefox](https://addons.mozilla.org/firefox/addon/violentmonkey/) · [Edge](https://microsoftedge.microsoft.com/addons/detail/eeagobfjdenkkddmbclomhiblgggliao).
+> No Chrome 138 ou mais novo, se os scripts não rodarem, abra `chrome://extensions`, abra os **Detalhes** do Violentmonkey e ative **Permitir scripts de usuário** (em versões antigas: ative o **Modo do desenvolvedor**).
+
+## Início rápido
+
+1. Instale o **Violentmonkey** (veja acima).
+2. Clique em um botão **Install with Violentmonkey** abaixo. Uma aba do Violentmonkey abre com o script.
+3. Clique em **Confirm installation** (confirmar instalação) nessa aba.
+4. Abra ou recarregue o [WhatsApp Web](https://web.whatsapp.com/). Depois da tela de carregamento, os novos botões aparecem na barra lateral esquerda.
+5. Instale o **Unread DMs** primeiro: o **Mark read** depende dele. Eles aparecem abaixo do Meta AI (Unread DMs, depois Mark read); o **Quality of Life** é o ícone de controles deslizantes no fim da barra, acima de Media.
+
+O GitHub abre os links na mesma aba; para botões de instalação que abrem em nova aba, com um passo a passo, use a [página de instalação](https://fel-cesar.github.io/violent-userscripts/).
 
 ## Scripts
 

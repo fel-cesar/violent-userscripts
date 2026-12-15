@@ -27,9 +27,20 @@
   .social a:hover { border-color:var(--accent); }
   footer { margin-top:28px; font-size:13px; color:var(--muted); }
   footer a { color:inherit; }
+  .req { border:2px solid var(--accent); background:var(--card); border-radius:12px; padding:14px 18px; margin:18px 0; }
+  .req h2 { font-size:18px; margin:0 0 6px; }
+  .req p { margin:6px 0; }
+  .btns { display:flex; flex-wrap:wrap; gap:8px; margin:10px 0; }
+  .btn.alt { background:transparent; color:var(--text); border:1px solid var(--line); }
+  .btn.alt:hover { border-color:var(--accent); filter:none; }
+  code { background:var(--bg); border:1px solid var(--line); border-radius:4px; padding:0 4px; font-size:13px; }
+  ol.steps { margin:8px 0 0; padding-left:22px; color:var(--muted); font-size:14px; }
+  ol.steps li { margin:6px 0; }
+  ol.steps b { color:var(--text); }
   [data-l] { display:none; }
   html[data-lang="en"] [data-l="en"], html[data-lang="pt"] [data-l="pt"] { display:revert; }
   html[data-lang="en"] li[data-l="en"], html[data-lang="pt"] li[data-l="pt"] { display:list-item; }
+  html[data-lang="en"] ol[data-l="en"], html[data-lang="pt"] ol[data-l="pt"] { display:block; }
 </style>
 </head>
 <body>
@@ -38,8 +49,44 @@
     <h1>violent-userscripts</h1>
     <div class="lang"><button id="en" type="button">EN</button> <button id="pt" type="button">PT-BR</button></div>
   </header>
-  <p class="lead" data-l="en">Userscripts for WhatsApp Web. Install them with <a href="https://violentmonkey.github.io/" target="_blank" rel="noopener">Violentmonkey</a>: each button opens its install page in a new tab. Confirm there, then reload WhatsApp Web.</p>
-  <p class="lead" data-l="pt">Userscripts para o WhatsApp Web. Instale com o <a href="https://violentmonkey.github.io/" target="_blank" rel="noopener">Violentmonkey</a>: cada botão abre a página de instalação em uma nova aba. Confirme lá e recarregue o WhatsApp Web.</p>
+  <p class="lead" data-l="en">Userscripts for WhatsApp Web. They need the free Violentmonkey browser extension, so install that first.</p>
+  <p class="lead" data-l="pt">Userscripts para o WhatsApp Web. Eles precisam da extensão gratuita Violentmonkey do navegador, então instale-a primeiro.</p>
+
+  <section class="req">
+    <h2 data-l="en">Step 1 &middot; You need Violentmonkey</h2>
+    <h2 data-l="pt">Passo 1 &middot; Você precisa do Violentmonkey</h2>
+    <p data-l="en">The scripts below do nothing on their own: they run through <a href="https://violentmonkey.github.io/" target="_blank" rel="noopener">Violentmonkey</a>. Get it for your browser:</p>
+    <p data-l="pt">Os scripts abaixo não fazem nada sozinhos: eles rodam por meio do <a href="https://violentmonkey.github.io/" target="_blank" rel="noopener">Violentmonkey</a>. Instale no seu navegador:</p>
+    <p class="note" data-l="en">Why Violentmonkey and not Tampermonkey? It is free and open source (FOSS), so anyone can inspect exactly what the extension does.</p>
+    <p class="note" data-l="pt">Por que Violentmonkey e não Tampermonkey? Ele é gratuito e de código aberto (FOSS), então qualquer pessoa pode inspecionar exatamente o que a extensão faz.</p>
+    <div class="btns">
+      <a class="btn" href="https://chrome.google.com/webstore/detail/violent-monkey/jinjaccalgkegednnccohejagnlnfdag" target="_blank" rel="noopener"><span data-l="en">Chrome / Chromium browsers</span><span data-l="pt">Chrome / navegadores Chromium</span></a>
+      <a class="btn alt" href="https://addons.mozilla.org/firefox/addon/violentmonkey/" target="_blank" rel="noopener">Firefox</a>
+      <a class="btn alt" href="https://microsoftedge.microsoft.com/addons/detail/eeagobfjdenkkddmbclomhiblgggliao" target="_blank" rel="noopener">Edge</a>
+    </div>
+    <p class="note" data-l="en">Chrome 138 or newer: if the scripts do not run, open <code>chrome://extensions</code>, open Violentmonkey's <b>Details</b> and turn on <b>Allow User Scripts</b> (older versions: turn on <b>Developer mode</b>).</p>
+    <p class="note" data-l="pt">Chrome 138 ou mais novo: se os scripts não rodarem, abra <code>chrome://extensions</code>, abra os <b>Detalhes</b> do Violentmonkey e ative <b>Permitir scripts de usuário</b> (em versões antigas: ative o <b>Modo do desenvolvedor</b>).</p>
+  </section>
+
+  <section class="card">
+    <h2><span data-l="en">Quick tutorial</span><span data-l="pt">Tutorial rápido</span></h2>
+    <ol class="steps" data-l="en">
+      <li><b>Install Violentmonkey</b> (the box above) and, if you like, pin it to the toolbar.</li>
+      <li>Click <b>Install with Violentmonkey</b> on a script below. A Violentmonkey tab opens showing the script.</li>
+      <li>Click <b>Confirm installation</b> in that tab.</li>
+      <li>Open or reload <a href="https://web.whatsapp.com/" target="_blank" rel="noopener">WhatsApp Web</a>. When the loading screen is gone, the new buttons show up in the left side rail.</li>
+      <li>Install <b>Unread DMs</b> first, because <b>Mark read</b> needs it. Both sit under Meta AI; <b>Quality of Life</b> is the sliders icon at the bottom of the rail, above Media.</li>
+      <li><b>Updates:</b> Violentmonkey checks about once a day. To force it, open its dashboard and use <i>Check for updates</i>, then reload WhatsApp Web. The version of each script is shown on its panel (and on its card here).</li>
+    </ol>
+    <ol class="steps" data-l="pt">
+      <li><b>Instale o Violentmonkey</b> (o quadro acima) e, se quiser, fixe-o na barra de ferramentas.</li>
+      <li>Clique em <b>Instalar com Violentmonkey</b> em um script abaixo. Uma aba do Violentmonkey abre mostrando o script.</li>
+      <li>Clique em <b>Confirm installation</b> (confirmar instalação) nessa aba.</li>
+      <li>Abra ou recarregue o <a href="https://web.whatsapp.com/" target="_blank" rel="noopener">WhatsApp Web</a>. Quando a tela de carregamento sumir, os novos botões aparecem na barra lateral esquerda.</li>
+      <li>Instale o <b>Unread DMs</b> primeiro, pois o <b>Mark read</b> depende dele. Os dois ficam abaixo do Meta AI; o <b>Quality of Life</b> é o ícone de controles deslizantes no fim da barra, acima de Media.</li>
+      <li><b>Atualizações:</b> o Violentmonkey verifica cerca de uma vez por dia. Para forçar, abra o painel dele e use <i>Check for updates</i> (verificar atualizações), depois recarregue o WhatsApp Web. A versão de cada script aparece no painel dele (e no cartão aqui).</li>
+    </ol>
+  </section>
 
   <section class="card">
     <h2><span>WhatsApp Web - Unread DMs</span> <span class="ver" data-script="whatsapp-unread-dms.user.js">v0.9.1</span></h2>

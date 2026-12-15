@@ -6,8 +6,21 @@
 
 Personal [Violentmonkey](https://violentmonkey.github.io/) userscripts for WhatsApp Web.
 
-> Click an install button below with Violentmonkey enabled and it opens Violentmonkey's install page. Confirm, then reload WhatsApp Web.
-> GitHub opens links in the same tab, so for new-tab install buttons use the [install page](https://fel-cesar.github.io/violent-userscripts/).
+> [!IMPORTANT]
+> **You need [Violentmonkey](https://violentmonkey.github.io/) installed first.** These scripts do nothing on their own: they run through that free browser extension.
+> We recommend Violentmonkey over Tampermonkey because it is free and open source (FOSS), so anyone can inspect exactly what the extension does.
+> Get it for [Chrome / Chromium browsers](https://chrome.google.com/webstore/detail/violent-monkey/jinjaccalgkegednnccohejagnlnfdag) · [Firefox](https://addons.mozilla.org/firefox/addon/violentmonkey/) · [Edge](https://microsoftedge.microsoft.com/addons/detail/eeagobfjdenkkddmbclomhiblgggliao).
+> On Chrome 138+, if the scripts do not run, open `chrome://extensions`, open Violentmonkey's **Details** and turn on **Allow User Scripts** (older versions: turn on **Developer mode**).
+
+## Quick start
+
+1. Install **Violentmonkey** (see above).
+2. Click an **Install with Violentmonkey** button below. A Violentmonkey tab opens with the script.
+3. Click **Confirm installation** in that tab.
+4. Open or reload [WhatsApp Web](https://web.whatsapp.com/). After the loading screen, the new buttons appear in the left side rail.
+5. Install **Unread DMs** first: **Mark read** needs it. They appear under Meta AI (Unread DMs, then Mark read); **Quality of Life** is the sliders icon at the bottom of the rail, above Media.
+
+GitHub opens links in the same tab, so for install buttons that open in a new tab, with a step-by-step guide, use the [install page](https://fel-cesar.github.io/violent-userscripts/).
 
 ## Scripts
 

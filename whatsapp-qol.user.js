@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         WhatsApp Web - Quality of Life
 // @namespace    local.wa-qol
-// @version      0.3.1
+// @version      0.4.0
 // @description  Small layout tweaks with a cog menu to switch each one on or off. Now: collapse the chat list (edge handle, hover peek, Alt+Shift+L)
 // @match        https://web.whatsapp.com/*
 // @noframes
@@ -19,7 +19,7 @@
 
 (() => {
   'use strict';
-  const VERSION = '0.3.1'; // keep in sync with @version
+  const VERSION = '0.4.0'; // keep in sync with @version
   const ANIM_MS = 180;
   const PEEK_DELAY = 150; // hover on the edge this long before the list slides in
   const PEEK_LEAVE = 350; // after the mouse leaves, wait this long before the list slides out
@@ -27,14 +27,15 @@
   // ---------------------------------------------------------------- settings
   const KEY = 'wqol-opts';
   // collapse: feature on/off · peek: hover peek · railToggle: extra rail button
+  // chatsToggle: the Chats icon (top left) toggles the list · narrow: let the chat shrink below WhatsApp's minimum width
   // hidden (list currently collapsed) is NOT saved: WhatsApp always starts with the list visible.
   const opts = Object.assign(
-    { collapse: true, peek: true, railToggle: false },
+    { collapse: true, peek: true, railToggle: false, chatsToggle: true, narrow: true },
     (() => { try { return JSON.parse(localStorage.getItem(KEY)) || {}; } catch (_) { return {}; } })()
   );
   opts.hidden = false;
   const saveOpts = () => {
-    try { localStorage.setItem(KEY, JSON.stringify({ collapse: opts.collapse, peek: opts.peek, railToggle: opts.railToggle })); } catch (_) {}
+    try { localStorage.setItem(KEY, JSON.stringify({ collapse: opts.collapse, peek: opts.peek, railToggle: opts.railToggle, chatsToggle: opts.chatsToggle, narrow: opts.narrow })); } catch (_) {}
   };
   const isHidden = () => opts.collapse && opts.hidden; // the list is really collapsed
 
@@ -46,6 +47,7 @@
   #wqol-rail.wqol-float{position:fixed;right:16px;bottom:112px;z-index:99999;background:#00a884;border-radius:20px}
   #wqol-rail2.wqol-float{position:fixed;right:16px;bottom:160px;z-index:99999;background:#00a884;border-radius:20px}
   .wqol-float .wqol-sep{display:none}
+  [data-wqol-row].wqol-narrow{min-width:0!important}
   [data-wqol-line].wqol-line-off{border-left-color:transparent!important;border-right-color:transparent!important;box-shadow:none!important}
   .wqol-rbtn{position:relative;width:40px;height:40px;border:0;background:transparent;border-radius:8px;cursor:pointer;display:flex;align-items:center;justify-content:center;color:var(--wqol-icon,#8696a0)}
   .wqol-rbtn:hover,.wqol-rbtn.active{background:rgba(134,150,160,.2)}
@@ -131,7 +133,9 @@
   const rows = {
     collapse: addRow('collapse', 'Collapse chat list', 'Handle on the divider and Alt+Shift+L hide it so the chat gets the full width.'),
     peek: addRow('peek', 'Hover peek', 'Point at the left edge while hidden to slide the list over the chat.', true),
+    chatsToggle: addRow('chatsToggle', 'Chats icon toggles the list', 'Click Chats (top left) to hide or show the list. From another tab it just switches back to Chats.', true),
     railToggle: addRow('railToggle', 'Toggle button in the side rail', 'An extra rail icon that hides or shows the list.', true),
+    narrow: addRow('narrow', 'Narrow window', 'Lets the chat shrink below WhatsApp\'s minimum width (about 750px), so a side panel or small window does not clip it.'),
   };
   const foot = document.createElement('div');
   foot.className = 'wqol-foot';
@@ -142,6 +146,7 @@
   function syncMenu() {
     for (const k of Object.keys(rows)) rows[k].cb.checked = !!opts[k];
     rows.peek.row.classList.toggle('dis', !opts.collapse);
+    rows.chatsToggle.row.classList.toggle('dis', !opts.collapse);
     rows.railToggle.row.classList.toggle('dis', !opts.collapse);
   }
 
@@ -203,7 +208,9 @@
     geom.width = r.width;
     geom.ratio = row.width ? r.width / row.width : 0.4;
   }
-  const peekWidth = () => Math.round((col.parentElement.getBoundingClientRect().width || window.innerWidth) * geom.ratio) || geom.width;
+  const listWidth = () => Math.round((col.parentElement.getBoundingClientRect().width || window.innerWidth) * geom.ratio) || geom.width;
+  // the peeking list stays usable in narrow windows: at least ~340px when there is room
+  const peekWidth = () => Math.max(listWidth(), Math.min(340, innerWidth - geom.left - 24));
 
   function apply() {
     const hidden = isHidden();
@@ -215,6 +222,7 @@
       col.classList.toggle('wqol-peek', hidden && peek);
       if (!hidden) setTimeout(() => { measure(); placeEdge(); }, ANIM_MS + 30);
     }
+    if (col && col.parentElement) col.parentElement.classList.toggle('wqol-narrow', !!opts.narrow);
     markLines(hidden);
 
     tog.innerHTML = PANE(!hidden);
@@ -235,7 +243,7 @@
   function findLines() {
     const out = [];
     if (!col || !col.parentElement) return out;
-    const L = geom.left, R = geom.left + peekWidth();
+    const L = geom.left, R = geom.left + listWidth();
     const at = (v, x) => Math.abs(v - x) <= 3;
     for (const sib of col.parentElement.children) {
       if (sib === col || sib.querySelector('#main')) continue; // never scan the open chat
@@ -319,6 +327,17 @@
   }, true);
   document.addEventListener('focusout', () => { if (peek) endPeek(); }, true);
 
+  // ------------------------------------------------------------ Chats icon
+  // First rail item is Chats. Clicking it on the Chats tab toggles the list; clicking any rail tab
+  // while the list is hidden brings it back (that tab's content lives in the list).
+  document.addEventListener('click', (e) => {
+    if (!opts.collapse || !opts.chatsToggle || !e.target.closest) return;
+    const b = e.target.closest('[data-testid="navbar-primary-section"] button[data-navbar-item]');
+    if (!b) return;
+    if (isHidden()) setHidden(false);
+    else if (b.getAttribute('data-navbar-item-index') === '0' && b.getAttribute('data-navbar-item-selected') === 'true') setHidden(true);
+  }, true);
+
   // ----------------------------------------------------------------- shortcut
   document.addEventListener('keydown', (e) => {
     if (e.altKey && e.shiftKey && !e.ctrlKey && !e.metaKey && e.code === 'KeyL' && opts.collapse) { e.preventDefault(); toggle(); return; }
@@ -375,6 +394,7 @@
     if (c && c !== col) {
       col = c;
       col.setAttribute('data-wqol-col', '');
+      col.parentElement.setAttribute('data-wqol-row', '');
       measure(); // first sight: the column is still in its natural position, even if we collapse next
       apply();
     }

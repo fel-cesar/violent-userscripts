@@ -44,7 +44,6 @@ Pequenos ajustes de layout, cada um com seu interruptor em um menu de engrenagem
 - Espiar ao passar o mouse: com a lista escondida, aponte para a borda e ela desliza sobre a conversa; escolher uma conversa a fecha de novo.
 - O ícone Chats (canto superior esquerdo) também recolhe/mostra a lista; vindo de outra aba, ele apenas volta para Chats.
 - Janela estreita: remove a largura mínima do WhatsApp (cerca de 750px), para que um painel lateral ou janela pequena não corte a conversa.
-- Botão opcional na barra lateral para recolher/mostrar (desligado por padrão).
 
 ## Atualização
 

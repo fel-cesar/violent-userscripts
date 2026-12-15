@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         WhatsApp Web - Quality of Life
 // @namespace    local.wa-qol
-// @version      0.4.0
+// @version      0.4.1
 // @description  Small layout tweaks with a cog menu to switch each one on or off. Now: collapse the chat list (edge handle, hover peek, Alt+Shift+L)
 // @match        https://web.whatsapp.com/*
 // @noframes
@@ -19,23 +19,23 @@
 
 (() => {
   'use strict';
-  const VERSION = '0.4.0'; // keep in sync with @version
+  const VERSION = '0.4.1'; // keep in sync with @version
   const ANIM_MS = 180;
   const PEEK_DELAY = 150; // hover on the edge this long before the list slides in
   const PEEK_LEAVE = 350; // after the mouse leaves, wait this long before the list slides out
 
   // ---------------------------------------------------------------- settings
   const KEY = 'wqol-opts';
-  // collapse: feature on/off · peek: hover peek · railToggle: extra rail button
+  // collapse: feature on/off · peek: hover peek
   // chatsToggle: the Chats icon (top left) toggles the list · narrow: let the chat shrink below WhatsApp's minimum width
   // hidden (list currently collapsed) is NOT saved: WhatsApp always starts with the list visible.
   const opts = Object.assign(
-    { collapse: true, peek: true, railToggle: false, chatsToggle: true, narrow: true },
+    { collapse: true, peek: true, chatsToggle: true, narrow: true },
     (() => { try { return JSON.parse(localStorage.getItem(KEY)) || {}; } catch (_) { return {}; } })()
   );
   opts.hidden = false;
   const saveOpts = () => {
-    try { localStorage.setItem(KEY, JSON.stringify({ collapse: opts.collapse, peek: opts.peek, railToggle: opts.railToggle, chatsToggle: opts.chatsToggle, narrow: opts.narrow })); } catch (_) {}
+    try { localStorage.setItem(KEY, JSON.stringify({ collapse: opts.collapse, peek: opts.peek, chatsToggle: opts.chatsToggle, narrow: opts.narrow })); } catch (_) {}
   };
   const isHidden = () => opts.collapse && opts.hidden; // the list is really collapsed
 
@@ -45,13 +45,11 @@
   .wqol-rail{position:relative;width:40px;display:flex;flex-direction:column;align-items:center}
   .wqol-sep{width:24px;height:1px;margin:5px 0 4px;background:rgba(134,150,160,.35)}
   #wqol-rail.wqol-float{position:fixed;right:16px;bottom:112px;z-index:99999;background:#00a884;border-radius:20px}
-  #wqol-rail2.wqol-float{position:fixed;right:16px;bottom:160px;z-index:99999;background:#00a884;border-radius:20px}
   .wqol-float .wqol-sep{display:none}
   [data-wqol-row].wqol-narrow{min-width:0!important}
   [data-wqol-line].wqol-line-off{border-left-color:transparent!important;border-right-color:transparent!important;box-shadow:none!important}
   .wqol-rbtn{position:relative;width:40px;height:40px;border:0;background:transparent;border-radius:8px;cursor:pointer;display:flex;align-items:center;justify-content:center;color:var(--wqol-icon,#8696a0)}
   .wqol-rbtn:hover,.wqol-rbtn.active{background:rgba(134,150,160,.2)}
-  #wqol-rail2.wqol-off #wqol-tog{color:#00a884}
   [data-wqol-col]{transition:flex-basis ${ANIM_MS}ms ease,max-width ${ANIM_MS}ms ease,width ${ANIM_MS}ms ease,min-width ${ANIM_MS}ms ease}
   [data-wqol-col].wqol-hidden{flex:0 0 0!important;flex-basis:0!important;width:0!important;min-width:0!important;max-width:0!important;padding:0!important;margin:0!important;overflow:hidden!important;border:0!important;box-shadow:none!important;visibility:hidden;transition:flex-basis ${ANIM_MS}ms ease,max-width ${ANIM_MS}ms ease,width ${ANIM_MS}ms ease,min-width ${ANIM_MS}ms ease,visibility 0s linear ${ANIM_MS}ms}
   [data-wqol-col].wqol-peek{position:fixed!important;top:0;bottom:0;left:var(--wqol-left)!important;width:var(--wqol-w)!important;max-width:none!important;min-width:0!important;flex:none!important;z-index:99990;box-shadow:8px 0 28px #0009;animation:wqol-in ${ANIM_MS}ms ease}
@@ -77,7 +75,6 @@
 
   // ---------------------------------------------------------------- elements
   const COG = '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>';
-  const PANE = (open) => `<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4.5" width="18" height="15" rx="2.5"/><path d="M9.5 4.5v15"/><path d="${open ? 'M16.5 9.5l-2.5 2.5 2.5 2.5' : 'M14 9.5l2.5 2.5-2.5 2.5'}"/></svg>`;
 
   const rail = document.createElement('div');
   rail.id = 'wqol-rail';
@@ -92,17 +89,6 @@
   const sep = document.createElement('div');
   sep.className = 'wqol-sep';
   rail.append(btn, sep);
-
-  // optional second rail button: collapse/expand the list (off by default, see the menu)
-  const rail2 = document.createElement('div');
-  rail2.id = 'wqol-rail2';
-  rail2.className = 'wqol-rail';
-  const tog = document.createElement('button');
-  tog.id = 'wqol-tog';
-  tog.className = 'wqol-rbtn';
-  tog.type = 'button';
-  tog.setAttribute('aria-label', 'Collapse or expand the chat list');
-  rail2.appendChild(tog);
 
   const edge = document.createElement('div');
   edge.id = 'wqol-edge';
@@ -134,7 +120,6 @@
     collapse: addRow('collapse', 'Collapse chat list', 'Handle on the divider and Alt+Shift+L hide it so the chat gets the full width.'),
     peek: addRow('peek', 'Hover peek', 'Point at the left edge while hidden to slide the list over the chat.', true),
     chatsToggle: addRow('chatsToggle', 'Chats icon toggles the list', 'Click Chats (top left) to hide or show the list. From another tab it just switches back to Chats.', true),
-    railToggle: addRow('railToggle', 'Toggle button in the side rail', 'An extra rail icon that hides or shows the list.', true),
     narrow: addRow('narrow', 'Narrow window', 'Lets the chat shrink below WhatsApp\'s minimum width (about 750px), so a side panel or small window does not clip it.'),
   };
   const foot = document.createElement('div');
@@ -147,7 +132,6 @@
     for (const k of Object.keys(rows)) rows[k].cb.checked = !!opts[k];
     rows.peek.row.classList.toggle('dis', !opts.collapse);
     rows.chatsToggle.row.classList.toggle('dis', !opts.collapse);
-    rows.railToggle.row.classList.toggle('dis', !opts.collapse);
   }
 
   const isOpen = () => panel.classList.contains('open');
@@ -225,9 +209,6 @@
     if (col && col.parentElement) col.parentElement.classList.toggle('wqol-narrow', !!opts.narrow);
     markLines(hidden);
 
-    tog.innerHTML = PANE(!hidden);
-    tog.title = (hidden ? 'Show chat list' : 'Hide chat list') + ' (Alt+Shift+L)';
-    rail2.classList.toggle('wqol-off', hidden);
     edgeI.innerHTML = `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="${hidden ? 'M9 5l7 7-7 7' : 'M15 5l-7 7 7 7'}"/></svg>`;
     edge.title = (hidden ? 'Show chat list' : 'Hide chat list') + ' (Alt+Shift+L)';
     edge.classList.toggle('hidden', hidden);
@@ -292,7 +273,6 @@
   }
   const toggle = () => { if (opts.collapse) setHidden(!opts.hidden); };
 
-  tog.addEventListener('click', toggle);
   edge.addEventListener('click', () => { if (isHidden() && peek) setHidden(false); else toggle(); });
 
   // --------------------------------------------------------------- hover peek
@@ -355,7 +335,7 @@
   function ensureMounted() {
     mountQueued = false;
     if (!appLoaded()) {
-      rail.remove(); rail2.remove(); edge.remove();
+      rail.remove(); edge.remove();
       if (isOpen()) setOpen(false);
       return;
     }
@@ -363,12 +343,12 @@
 
     // the cog lives at the bottom of the rail, above the Media icon (footer section)
     const flist = (document.querySelector('[data-testid="navbar-footer-section"]') || {}).firstElementChild;
-    const anchor = flist && [...flist.children].find((c) => c !== rail && c !== rail2);
+    const anchor = flist && [...flist.children].find((c) => c !== rail);
     const iconEl = document.querySelector('[data-testid="navbar-primary-section"] button:not(.wqol-rbtn):not(#wam-btn):not(#wau-btn)');
     const iconColor = iconEl ? getComputedStyle(iconEl).color : '';
     if (anchor) {
       const next = rail.nextElementSibling;
-      if (rail.parentElement !== flist || (next !== anchor && next !== rail2)) flist.insertBefore(rail, anchor);
+      if (rail.parentElement !== flist || next !== anchor) flist.insertBefore(rail, anchor);
       rail.classList.remove('wqol-float');
     } else if (!rail.isConnected || !rail.classList.contains('wqol-float')) {
       // footer not found (WhatsApp changed its layout): floating button instead
@@ -376,18 +356,6 @@
       document.body.appendChild(rail);
     }
     if (iconColor) rail.style.setProperty('--wqol-icon', iconColor);
-
-    // optional toggle button right under the cog
-    if (opts.collapse && opts.railToggle) {
-      if (rail.classList.contains('wqol-float')) {
-        rail2.classList.add('wqol-float');
-        if (rail2.parentElement !== document.body) document.body.appendChild(rail2);
-      } else {
-        rail2.classList.remove('wqol-float');
-        if (rail2.previousElementSibling !== rail || rail2.parentElement !== rail.parentElement) rail.after(rail2);
-      }
-      if (iconColor) rail2.style.setProperty('--wqol-icon', iconColor);
-    } else rail2.remove();
 
     // (re)attach to the column; WhatsApp may re-render it
     const c = findCol();

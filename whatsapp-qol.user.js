@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         WhatsApp Web - Quality of Life
 // @namespace    local.wa-qol
-// @version      0.3.0
+// @version      0.3.1
 // @description  Small layout tweaks with a cog menu to switch each one on or off. Now: collapse the chat list (edge handle, hover peek, Alt+Shift+L)
 // @match        https://web.whatsapp.com/*
 // @noframes
@@ -19,7 +19,7 @@
 
 (() => {
   'use strict';
-  const VERSION = '0.3.0'; // keep in sync with @version
+  const VERSION = '0.3.1'; // keep in sync with @version
   const ANIM_MS = 180;
   const PEEK_DELAY = 150; // hover on the edge this long before the list slides in
   const PEEK_LEAVE = 350; // after the mouse leaves, wait this long before the list slides out
@@ -46,7 +46,7 @@
   #wqol-rail.wqol-float{position:fixed;right:16px;bottom:112px;z-index:99999;background:#00a884;border-radius:20px}
   #wqol-rail2.wqol-float{position:fixed;right:16px;bottom:160px;z-index:99999;background:#00a884;border-radius:20px}
   .wqol-float .wqol-sep{display:none}
-  [data-wqol-line].wqol-line-off{border-left-color:transparent!important;box-shadow:none!important}
+  [data-wqol-line].wqol-line-off{border-left-color:transparent!important;border-right-color:transparent!important;box-shadow:none!important}
   .wqol-rbtn{position:relative;width:40px;height:40px;border:0;background:transparent;border-radius:8px;cursor:pointer;display:flex;align-items:center;justify-content:center;color:var(--wqol-icon,#8696a0)}
   .wqol-rbtn:hover,.wqol-rbtn.active{background:rgba(134,150,160,.2)}
   #wqol-rail2.wqol-off #wqol-tog{color:#00a884}
@@ -56,11 +56,9 @@
   @keyframes wqol-in{from{transform:translateX(-14px);opacity:0}to{transform:none;opacity:1}}
   #wqol-edge{position:fixed;top:50%;width:30px;height:140px;margin-top:-70px;z-index:99995;display:none;align-items:center;justify-content:center;cursor:pointer;transition:left ${ANIM_MS}ms ease}
   #wqol-edge.on{display:flex}
-  #wqol-edge i{width:24px;height:76px;border-radius:12px;background:#202c33;color:#aebac1;box-shadow:0 1px 8px #0007;display:flex;align-items:center;justify-content:center;opacity:0;transition:opacity .12s,background .12s}
+  #wqol-edge i{width:24px;height:76px;border-radius:12px;background:#202c33;color:#aebac1;box-shadow:0 1px 8px #0007;display:flex;align-items:center;justify-content:center;opacity:.55;transition:opacity .12s,background .12s}
   #wqol-edge.light i{background:#fff;color:#54656f}
-  #wqol-edge:hover i,#wqol-edge.hidden i{opacity:1}
-  #wqol-edge.hidden:not(:hover) i{opacity:.55}
-  #wqol-edge:hover i{background:#00a884;color:#111b21}
+  #wqol-edge:hover i{opacity:1;background:#00a884;color:#111b21}
   #wqol-panel{position:fixed;z-index:99999;width:290px;display:none;flex-direction:column;border-radius:12px;box-shadow:0 4px 20px #0007;font:14px system-ui;overflow:hidden;background:#202c33;color:#e9edef;--q-line:#2a3942;--q-muted:#8696a0;--q-hover:#2a3942}
   #wqol-panel.wqol-light{background:#fff;color:#111b21;--q-line:#e9edef;--q-muted:#667781;--q-hover:#f0f2f5}
   #wqol-panel.open{display:flex}
@@ -230,12 +228,15 @@
     ensureMounted();
   }
 
-  // A separate overlay layer next to the column draws a 1px border where the list used to start;
-  // it would stay visible as a vertical line, so find it and make it transparent while collapsed.
+  // Overlay layers next to the column draw 1px borders at the list's left and right edges (the divider
+  // between list and chat). They stay visible as a vertical line once the list is collapsed, so find
+  // them and make the border transparent while collapsed.
   let lineEls = [];
   function findLines() {
     const out = [];
     if (!col || !col.parentElement) return out;
+    const L = geom.left, R = geom.left + peekWidth();
+    const at = (v, x) => Math.abs(v - x) <= 3;
     for (const sib of col.parentElement.children) {
       if (sib === col || sib.querySelector('#main')) continue; // never scan the open chat
       const pos = getComputedStyle(sib).position;
@@ -244,19 +245,21 @@
       for (const e of [sib, ...sib.querySelectorAll('*')]) {
         if (++seen > 600) break;
         const cs = getComputedStyle(e);
-        if (cs.borderLeftWidth === '0px' || cs.borderLeftStyle === 'none') continue;
+        const bl = cs.borderLeftWidth !== '0px' && cs.borderLeftStyle !== 'none';
+        const br = cs.borderRightWidth !== '0px' && cs.borderRightStyle !== 'none';
+        if (!bl && !br) continue;
         const r = e.getBoundingClientRect();
-        if (r.height > innerHeight * 0.5 && Math.abs(r.left - geom.left) <= 3) out.push(e);
+        if (r.height < innerHeight * 0.5) continue;
+        if ((bl && (at(r.left, L) || at(r.left, R))) || (br && (at(r.right, L) || at(r.right, R)))) out.push(e);
       }
     }
     return out;
   }
   function markLines(hidden) {
     if (hidden) {
-      if (!lineEls.length || lineEls.some((e) => !e.isConnected)) {
-        lineEls = findLines();
-        lineEls.forEach((e) => e.setAttribute('data-wqol-line', ''));
-      }
+      const found = findLines();
+      found.forEach((e) => { e.setAttribute('data-wqol-line', ''); e.classList.add('wqol-line-off'); });
+      lineEls = [...new Set([...lineEls.filter((e) => e.isConnected), ...found])];
       lineEls.forEach((e) => e.classList.add('wqol-line-off'));
     } else lineEls.forEach((e) => e.classList.remove('wqol-line-off'));
   }
@@ -379,6 +382,6 @@
   }
   const queueMount = () => { if (!mountQueued) { mountQueued = true; requestAnimationFrame(ensureMounted); } };
   new MutationObserver(queueMount).observe(document.body, { childList: true, subtree: true });
-  window.addEventListener('resize', () => { if (!isHidden()) measure(); placeEdge(); if (peek) apply(); });
+  window.addEventListener('resize', () => { if (!isHidden()) measure(); else markLines(true); placeEdge(); if (peek) apply(); });
   apply();
 })();

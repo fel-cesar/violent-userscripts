@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         WhatsApp Web - Mark groups & channels read
 // @namespace    local.wa-mark-read
-// @version      0.4.0
+// @version      0.5.0
 // @description  Rail button under "Unread DMs": mark all groups and channels as read, with a keep-unread exceptions list
 // @match        https://web.whatsapp.com/*
 // @noframes
@@ -19,13 +19,13 @@
 
 (() => {
   'use strict';
-  const VERSION = '0.4.0'; // keep in sync with @version
+  const VERSION = '0.5.0'; // keep in sync with @version
   const DEBOUNCE_MS = 4000; // auto-read on receive waits for this much quiet before marking
 
   // ---------------------------------------------------------------- settings
   const KEY = 'wam-opts';
   const opts = Object.assign(
-    { groups: true, channels: true, includeMuted: true, includeArchived: true, autoReceive: false, autoEvery: 0, menuOpen: false, exceptions: {} },
+    { groups: true, channels: true, includeMuted: true, includeArchived: true, autoReceive: false, autoEvery: 0, menuOpen: false, excOpen: true, exceptions: {} },
     (() => { try { return JSON.parse(localStorage.getItem(KEY)) || {}; } catch (_) { return {}; } })()
   );
   if (!opts.exceptions || typeof opts.exceptions !== 'object') opts.exceptions = {};
@@ -67,7 +67,11 @@
   #wam-go{margin:4px 12px 4px;padding:9px 12px;border:0;border-radius:8px;background:#00a884;color:#111b21;font:600 14px system-ui;cursor:pointer}
   #wam-go:disabled{opacity:.45;cursor:default}
   #wam-status{padding:2px 12px 8px;font-size:12px;color:var(--wam-muted);min-height:16px}
-  #wam-exc-head{padding:8px 12px 4px;font-weight:600;border-top:1px solid var(--wam-line)}
+  #wam-exc-head{padding:8px 12px 4px;font-weight:600;border-top:1px solid var(--wam-line);display:flex;align-items:center;justify-content:space-between;cursor:pointer;user-select:none}
+  #wam-exc-head:hover{background:var(--wam-hover)}
+  #wam-exc-head svg{transition:transform .15s;color:var(--wam-muted)}
+  #wam-exc-head.collapsed svg{transform:rotate(-90deg)}
+  #wam-exc-head .wam-exc-n{font-weight:400;font-size:12px;color:var(--wam-muted);margin-left:6px}
   #wam-exc-sub{padding:0 12px 6px;font-size:12px;color:var(--wam-muted)}
   #wam-search{margin:0 12px 8px;padding:7px 10px;border:0;border-radius:8px;background:var(--wam-input);color:inherit;font:14px system-ui;outline:none}
   #wam-search::placeholder{color:var(--wam-muted)}
@@ -109,7 +113,7 @@
   gear.innerHTML = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/></svg>';
   const hr = document.createElement('span');
   hr.className = 'wam-hr';
-  hr.append(gear, ver);
+  hr.append(ver, gear);
   head.appendChild(hr);
   const optRow = document.createElement('div');
   optRow.className = 'wam-optrow';
@@ -122,7 +126,14 @@
   status.id = 'wam-status';
   const excHead = document.createElement('div');
   excHead.id = 'wam-exc-head';
-  excHead.textContent = 'Exceptions (kept unread)';
+  const excLabel = document.createElement('span');
+  const excN = document.createElement('span');
+  excN.className = 'wam-exc-n';
+  excLabel.append('Exceptions (kept unread)', excN);
+  const chev = document.createElement('span');
+  chev.innerHTML = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>';
+  chev.style.display = 'flex';
+  excHead.append(excLabel, chev);
   const excSub = document.createElement('div');
   excSub.id = 'wam-exc-sub';
   excSub.textContent = 'Tick a group or channel to skip it when marking all as read.';
@@ -175,6 +186,14 @@
   }
   gear.onclick = (e) => { e.stopPropagation(); opts.menuOpen = !opts.menuOpen; saveOpts(); applyMenu(); };
   optSum.onclick = gear.onclick;
+  function applyExc() {
+    const open = opts.excOpen !== false;
+    excHead.classList.toggle('collapsed', !open);
+    for (const el of [excSub, search, list]) el.style.display = open ? '' : 'none';
+    const n = Object.keys(opts.exceptions).length;
+    excN.textContent = n ? ' · ' + n : '';
+  }
+  excHead.onclick = () => { opts.excOpen = opts.excOpen === false; saveOpts(); applyExc(); lastSig = ''; renderAll(); };
   panel.append(head, optSum, menu, summary, go, status, excHead, excSub, search, list);
   document.body.appendChild(panel);
 
@@ -192,6 +211,7 @@
   addToggle('muted', 'includeMuted');
   addToggle('archived', 'includeArchived');
   applyMenu();
+  applyExc();
 
   // ------------------------------------------- mounting under "Unread DMs"
   function findMetaAI() {
@@ -433,6 +453,7 @@
     summary.textContent = `${g} group${g === 1 ? '' : 's'} and ${c} channel${c === 1 ? '' : 's'} with unread` + (skipped ? ` (${skipped} kept unread by exceptions)` : '');
     go.disabled = running || !p.length;
     go.textContent = running ? 'Working...' : (p.length ? `Mark ${p.length} as read` : 'Nothing to mark');
+    applyExc();
     if (!ready) {
       go.disabled = true;
       go.textContent = 'Loading...';

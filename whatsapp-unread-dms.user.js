@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         WhatsApp Web - Unread DMs
 // @namespace    local.wa-unread-dms
-// @version      0.9.0
+// @version      0.9.1
 // @description  Smart list: unread chats that are NOT groups, in the left rail under Meta AI
 // @match        https://web.whatsapp.com/*
 // @noframes
@@ -20,7 +20,7 @@
 
 (() => {
   'use strict';
-  const VERSION = '0.9.0'; // keep in sync with @version
+  const VERSION = '0.9.1'; // keep in sync with @version
 
   // ---------------------------------------------------------------- settings
   const KEY = 'wau-opts';
@@ -105,7 +105,7 @@
   gear.innerHTML = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/></svg>';
   const hr = document.createElement('span');
   hr.className = 'wau-hr';
-  hr.append(gear, ver);
+  hr.append(ver, gear);
   head.appendChild(hr);
   const search = document.createElement('input');
   search.id = 'wau-search';

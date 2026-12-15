@@ -34,14 +34,23 @@ Adiciona um botão na barra lateral, abaixo do Unread DMs.
 - Leitura automática opcional: ao receber mensagens (com um pequeno atraso para agrupar) e/ou a cada 5 min até 1 hora. Desligada por padrão.
 - **Requer o script Unread DMs instalado**, pois é ele que carrega o WA-JS.
 
+### WhatsApp Web - Quality of Life (pequenos ajustes de layout)
+
+[![Install with Violentmonkey](https://img.shields.io/badge/Quality%20of%20Life-Install%20with%20Violentmonkey-00a884?style=for-the-badge)](https://raw.githubusercontent.com/fel-cesar/violent-userscripts/main/whatsapp-qol.user.js)
+
+Pequenos ajustes de layout, sem menus. Funciona sozinho: não precisa do WA-JS nem dos outros scripts.
+
+- Recolhe a lista de conversas para a conversa aberta ocupar a largura toda: botão na barra lateral, uma alça na divisória ou `Alt+Shift+L`. O estado é lembrado.
+- Espiar ao passar o mouse: com a lista escondida, aponte para a borda e ela desliza sobre a conversa; escolher uma conversa a fecha de novo.
+
 ## Atualização
 
 Cada script tem `@updateURL` / `@downloadURL` apontando para este repositório, então o Violentmonkey o atualiza sozinho (por padrão, cerca de uma vez por dia),
-ou use "Check for updates" (verificar atualizações) no painel dele e depois recarregue o WhatsApp Web. Cada painel mostra a versão em execução no canto superior direito.
+ou use "Check for updates" (verificar atualizações) no painel dele e depois recarregue o WhatsApp Web. Cada painel mostra a versão em execução no canto superior direito (o Quality of Life mostra na dica do botão).
 
 ## Observações
 
 - O Unread DMs usa o [WA-JS](https://github.com/wppconnect-team/wa-js), fixado em `@require`. O Mark read reaproveita essa biblioteca em vez de carregá-la de novo.
-- Os dois scripts rodam apenas dentro da sua própria aba logada do WhatsApp Web; nada é enviado para outro lugar.
+- Todos os scripts rodam apenas dentro da sua própria aba logada do WhatsApp Web; nada é enviado para outro lugar.
 - Marcar um grupo como lido envia confirmação de leitura, exatamente como abrir o grupo. A leitura automática faz isso sozinha.
 - Aumente o `@version` no cabeçalho do script (e a constante `VERSION`) a cada mudança para que a atualização seja detectada.

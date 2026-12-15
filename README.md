@@ -34,14 +34,23 @@ Adds a rail button under the Unread DMs one.
 - Optional auto-read: when messages arrive (short debounce) and/or every 5 min to 1 hour. Off by default.
 - **Needs the Unread DMs script installed**, because that one loads WA-JS.
 
+### WhatsApp Web - Quality of Life
+
+[![Install with Violentmonkey](https://img.shields.io/badge/Quality%20of%20Life-Install%20with%20Violentmonkey-00a884?style=for-the-badge)](https://raw.githubusercontent.com/fel-cesar/violent-userscripts/main/whatsapp-qol.user.js)
+
+Small layout tweaks with no menus. Standalone: it needs neither WA-JS nor the other scripts.
+
+- Collapse the chat list so the open chat gets the full width: rail button, a handle on the divider, or `Alt+Shift+L`. The state is remembered.
+- Hover peek: while the list is hidden, point at its edge and it slides over the chat; picking a chat closes it again.
+
 ## Updating
 
 Each script has `@updateURL` / `@downloadURL` pointing at this repo, so Violentmonkey updates it on its own schedule (about once a day by default),
-or use "Check for updates" in its dashboard, then reload WhatsApp Web. Each panel shows its running version at the top right.
+or use "Check for updates" in its dashboard, then reload WhatsApp Web. Each panel shows its running version at the top right (Quality of Life shows it in its button tooltip).
 
 ## Notes
 
 - The Unread DMs script uses [WA-JS](https://github.com/wppconnect-team/wa-js), pinned in `@require`. The Mark read script reuses it instead of loading it a second time.
-- Both scripts run only inside your own logged-in WhatsApp Web tab; nothing is sent anywhere else.
+- All scripts run only inside your own logged-in WhatsApp Web tab; nothing is sent anywhere else.
 - Marking a group as read sends read receipts exactly like opening it would. Auto-read does this automatically.
 - Bump `@version` in a script's header (and its `VERSION` constant) on every change so updates are picked up.

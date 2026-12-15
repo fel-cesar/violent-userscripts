@@ -1,0 +1,95 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>violent-userscripts - install</title>
+<style>
+  :root { color-scheme: light dark; --bg:#f6f7f8; --card:#fff; --text:#111b21; --muted:#667781; --line:#e1e5e8; --accent:#00a884; }
+  @media (prefers-color-scheme: dark) { :root { --bg:#111b21; --card:#202c33; --text:#e9edef; --muted:#8696a0; --line:#2a3942; } }
+  * { box-sizing: border-box; }
+  body { margin:0; background:var(--bg); color:var(--text); font:16px/1.5 system-ui, sans-serif; }
+  main { max-width:680px; margin:0 auto; padding:32px 16px 64px; }
+  header { display:flex; justify-content:space-between; align-items:baseline; gap:12px; }
+  h1 { font-size:24px; margin:0; }
+  .lang button { border:1px solid var(--line); background:transparent; color:var(--muted); border-radius:6px; padding:2px 8px; cursor:pointer; font:inherit; font-size:13px; }
+  .lang button.on { color:var(--text); border-color:var(--accent); }
+  p.lead { color:var(--muted); }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:12px; padding:16px 18px; margin:16px 0; }
+  .card h2 { font-size:18px; margin:0 0 6px; }
+  .card ul { margin:8px 0 14px; padding-left:20px; color:var(--muted); font-size:14px; }
+  .btn { display:inline-block; background:var(--accent); color:#06231c; font-weight:600; text-decoration:none; padding:9px 16px; border-radius:8px; }
+  .btn:hover { filter:brightness(1.08); }
+  .note { font-size:13px; color:var(--muted); }
+  footer { margin-top:28px; font-size:13px; color:var(--muted); }
+  footer a { color:inherit; }
+  [data-l] { display:none; }
+  html[data-lang="en"] [data-l="en"], html[data-lang="pt"] [data-l="pt"] { display:revert; }
+  html[data-lang="en"] li[data-l="en"], html[data-lang="pt"] li[data-l="pt"] { display:list-item; }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <h1>violent-userscripts</h1>
+    <div class="lang"><button id="en" type="button">EN</button> <button id="pt" type="button">PT-BR</button></div>
+  </header>
+  <p class="lead" data-l="en">Userscripts for WhatsApp Web. Install them with <a href="https://violentmonkey.github.io/" target="_blank" rel="noopener">Violentmonkey</a>: each button opens its install page in a new tab. Confirm there, then reload WhatsApp Web.</p>
+  <p class="lead" data-l="pt">Userscripts para o WhatsApp Web. Instale com o <a href="https://violentmonkey.github.io/" target="_blank" rel="noopener">Violentmonkey</a>: cada botão abre a página de instalação em uma nova aba. Confirme lá e recarregue o WhatsApp Web.</p>
+
+  <section class="card">
+    <h2>WhatsApp Web - Unread DMs</h2>
+    <ul data-l="en">
+      <li>List of unread non-group chats under Meta AI, with search, sort and previews.</li>
+      <li>Filters: muted, archived, saved only, marked only.</li>
+      <li>Shortcut: Alt+Shift+U.</li>
+    </ul>
+    <ul data-l="pt">
+      <li>Lista de conversas não lidas (sem grupos) abaixo do Meta AI, com busca, ordenação e prévia.</li>
+      <li>Filtros: silenciadas, arquivadas, só salvos, só marcadas.</li>
+      <li>Atalho: Alt+Shift+U.</li>
+    </ul>
+    <a class="btn" href="https://raw.githubusercontent.com/fel-cesar/violent-userscripts/main/whatsapp-unread-dms.user.js" target="_blank" rel="noopener"><span data-l="en">Install with Violentmonkey</span><span data-l="pt">Instalar com Violentmonkey</span></a>
+  </section>
+
+  <section class="card">
+    <h2>WhatsApp Web - Mark groups &amp; channels read</h2>
+    <ul data-l="en">
+      <li>Marks all unread groups and channels as read, with a keep-unread exceptions list.</li>
+      <li>Optional auto-read: on receive, or every 5 min to 1 hour.</li>
+      <li>Needs the Unread DMs script installed.</li>
+    </ul>
+    <ul data-l="pt">
+      <li>Marca todos os grupos e canais não lidos como lidos, com uma lista de exceções.</li>
+      <li>Leitura automática opcional: ao receber ou a cada 5 min até 1 hora.</li>
+      <li>Requer o script Unread DMs instalado.</li>
+    </ul>
+    <a class="btn" href="https://raw.githubusercontent.com/fel-cesar/violent-userscripts/main/whatsapp-mark-read.user.js" target="_blank" rel="noopener"><span data-l="en">Install with Violentmonkey</span><span data-l="pt">Instalar com Violentmonkey</span></a>
+    <p class="note" data-l="en">Marking a group as read sends read receipts, like opening it would.</p>
+    <p class="note" data-l="pt">Marcar um grupo como lido envia confirmação de leitura, como abrir o grupo.</p>
+  </section>
+
+  <footer>
+    <span data-l="en">Source and docs:</span><span data-l="pt">Código e documentação:</span>
+    <a href="https://github.com/fel-cesar/violent-userscripts" target="_blank" rel="noopener">github.com/fel-cesar/violent-userscripts</a>
+  </footer>
+</main>
+<script>
+  (function () {
+    var saved = null;
+    try { saved = localStorage.getItem('vu-lang'); } catch (_) {}
+    var lang = saved || ((navigator.language || '').toLowerCase().indexOf('pt') === 0 ? 'pt' : 'en');
+    function set(l) {
+      document.documentElement.setAttribute('data-lang', l);
+      document.documentElement.lang = l === 'pt' ? 'pt-BR' : 'en';
+      document.getElementById('en').className = l === 'en' ? 'on' : '';
+      document.getElementById('pt').className = l === 'pt' ? 'on' : '';
+      try { localStorage.setItem('vu-lang', l); } catch (_) {}
+    }
+    document.getElementById('en').onclick = function () { set('en'); };
+    document.getElementById('pt').onclick = function () { set('pt'); };
+    set(lang);
+  })();
+</script>
+</body>
+</html>

@@ -5,6 +5,7 @@
 Personal [Violentmonkey](https://violentmonkey.github.io/) userscripts for WhatsApp Web.
 
 > Click an install button below with Violentmonkey enabled and it opens Violentmonkey's install page. Confirm, then reload WhatsApp Web.
+> GitHub opens links in the same tab, so for new-tab install buttons use the [install page](https://fel-cesar.github.io/violent-userscripts/).
 
 ## Scripts
 

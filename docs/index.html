@@ -105,7 +105,7 @@
   (function () {
     var base = 'https://raw.githubusercontent.com/fel-cesar/violent-userscripts/main/';
     Array.prototype.forEach.call(document.querySelectorAll('.ver[data-script]'), function (el) {
-      fetch(base + el.getAttribute('data-script'))
+      fetch(base + el.getAttribute('data-script'), { cache: 'no-cache' })
         .then(function (r) { return r.ok ? r.text() : ''; })
         .then(function (t) { var m = /@version\s+(\S+)/.exec(t); if (m) el.textContent = 'v' + m[1]; })
         .catch(function () {});

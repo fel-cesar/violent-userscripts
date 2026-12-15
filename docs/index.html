@@ -16,7 +16,8 @@
   .lang button.on { color:var(--text); border-color:var(--accent); }
   p.lead { color:var(--muted); }
   .card { background:var(--card); border:1px solid var(--line); border-radius:12px; padding:16px 18px; margin:16px 0; }
-  .card h2 { font-size:18px; margin:0 0 6px; }
+  .card h2 { font-size:18px; margin:0 0 6px; display:flex; align-items:baseline; justify-content:space-between; gap:12px; }
+  .ver { font:400 12px system-ui, sans-serif; color:var(--muted); border:1px solid var(--line); border-radius:999px; padding:1px 8px; white-space:nowrap; }
   .card ul { margin:8px 0 14px; padding-left:20px; color:var(--muted); font-size:14px; }
   .btn { display:inline-block; background:var(--accent); color:#06231c; font-weight:600; text-decoration:none; padding:9px 16px; border-radius:8px; }
   .btn:hover { filter:brightness(1.08); }
@@ -41,7 +42,7 @@
   <p class="lead" data-l="pt">Userscripts para o WhatsApp Web. Instale com o <a href="https://violentmonkey.github.io/" target="_blank" rel="noopener">Violentmonkey</a>: cada botão abre a página de instalação em uma nova aba. Confirme lá e recarregue o WhatsApp Web.</p>
 
   <section class="card">
-    <h2>WhatsApp Web - Unread DMs</h2>
+    <h2><span>WhatsApp Web - Unread DMs</span> <span class="ver" data-script="whatsapp-unread-dms.user.js">v0.9.1</span></h2>
     <ul data-l="en">
       <li>List of unread non-group chats under Meta AI, with search, sort and previews.</li>
       <li>Filters: muted, archived, saved only, marked only.</li>
@@ -56,7 +57,7 @@
   </section>
 
   <section class="card">
-    <h2>WhatsApp Web - Mark groups &amp; channels read</h2>
+    <h2><span>WhatsApp Web - Mark groups &amp; channels read</span> <span class="ver" data-script="whatsapp-mark-read.user.js">v0.5.1</span></h2>
     <ul data-l="en">
       <li>Marks all unread groups and channels as read, with a keep-unread exceptions list.</li>
       <li>Optional auto-read: on receive, or every 5 min to 1 hour.</li>
@@ -97,6 +98,18 @@
     document.getElementById('en').onclick = function () { set('en'); };
     document.getElementById('pt').onclick = function () { set('pt'); };
     set(lang);
+  })();
+
+  // Keep the version labels current: read @version from the published script files.
+  // The text in the HTML is the fallback if the request fails.
+  (function () {
+    var base = 'https://raw.githubusercontent.com/fel-cesar/violent-userscripts/main/';
+    Array.prototype.forEach.call(document.querySelectorAll('.ver[data-script]'), function (el) {
+      fetch(base + el.getAttribute('data-script'))
+        .then(function (r) { return r.ok ? r.text() : ''; })
+        .then(function (t) { var m = /@version\s+(\S+)/.exec(t); if (m) el.textContent = 'v' + m[1]; })
+        .catch(function () {});
+    });
   })();
 </script>
 </body>

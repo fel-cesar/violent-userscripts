@@ -1,0 +1,363 @@
+// ==UserScript==
+// @name         WhatsApp Web - Mark groups & channels read
+// @namespace    local.wa-mark-read
+// @version      0.1.0
+// @description  Rail button under "Unread DMs": mark all groups and channels as read, with a keep-unread exceptions list
+// @match        https://web.whatsapp.com/*
+// @noframes
+// @homepageURL  https://github.com/fel-cesar/violent-userscripts
+// @updateURL    https://raw.githubusercontent.com/fel-cesar/violent-userscripts/main/whatsapp-mark-read.user.js
+// @downloadURL  https://raw.githubusercontent.com/fel-cesar/violent-userscripts/main/whatsapp-mark-read.user.js
+// @grant        none
+// @run-at       document-idle
+// ==/UserScript==
+
+// Needs WA-JS (window.WPP). It is loaded by the "WhatsApp Web - Unread DMs" script from this repo,
+// so keep that script installed. Groups use WPP.chat.markIsRead; channels live in a separate WhatsApp
+// store, so they use WhatsApp's own seen-action and are verified afterwards.
+// Heads-up: marking a group as read sends read receipts exactly like opening it would.
+
+(() => {
+  'use strict';
+
+  // ---------------------------------------------------------------- settings
+  const KEY = 'wam-opts';
+  const opts = Object.assign(
+    { groups: true, channels: true, includeMuted: true, includeArchived: true, exceptions: {} },
+    (() => { try { return JSON.parse(localStorage.getItem(KEY)) || {}; } catch (_) { return {}; } })()
+  );
+  if (!opts.exceptions || typeof opts.exceptions !== 'object') opts.exceptions = {};
+  const saveOpts = () => { try { localStorage.setItem(KEY, JSON.stringify(opts)); } catch (_) {} };
+
+  // ------------------------------------------------------------------ styles
+  const style = document.createElement('style');
+  style.textContent = `
+  #wam-rail{position:relative;width:40px;height:40px;display:flex;align-items:center;justify-content:center}
+  #wam-rail.wam-float{position:fixed;right:16px;bottom:64px;z-index:99999;background:#00a884;border-radius:20px}
+  #wam-btn{position:relative;width:40px;height:40px;border:0;background:transparent;border-radius:8px;cursor:pointer;display:flex;align-items:center;justify-content:center;color:var(--wam-icon,#8696a0)}
+  #wam-btn:hover,#wam-btn.active{background:rgba(134,150,160,.2)}
+  #wam-count{position:absolute;top:1px;right:-2px;min-width:16px;height:16px;padding:0 4px;box-sizing:border-box;border-radius:8px;background:#8696a0;color:#111b21;font:700 10px/16px system-ui;text-align:center;display:none}
+  #wam-panel{position:fixed;z-index:99999;width:360px;display:none;flex-direction:column;border-radius:12px;box-shadow:0 4px 20px #0007;font:14px system-ui;overflow:hidden;background:#202c33;color:#e9edef;--wam-line:#2a3942;--wam-muted:#8696a0;--wam-hover:#2a3942;--wam-input:#2a3942}
+  #wam-panel.wam-light{background:#fff;color:#111b21;--wam-line:#e9edef;--wam-muted:#667781;--wam-hover:#f0f2f5;--wam-input:#f0f2f5}
+  #wam-panel.open{display:flex}
+  #wam-head{padding:10px 12px 6px;font-weight:600}
+  .wam-optrow{padding:4px 12px;font-size:12px;display:flex;flex-wrap:wrap;gap:4px 12px;align-items:center;color:var(--wam-muted)}
+  .wam-optrow label{display:flex;align-items:center;gap:4px;white-space:nowrap}
+  #wam-summary{padding:8px 12px 4px;font-size:13px}
+  #wam-go{margin:4px 12px 4px;padding:9px 12px;border:0;border-radius:8px;background:#00a884;color:#111b21;font:600 14px system-ui;cursor:pointer}
+  #wam-go:disabled{opacity:.45;cursor:default}
+  #wam-status{padding:2px 12px 8px;font-size:12px;color:var(--wam-muted);min-height:16px}
+  #wam-exc-head{padding:8px 12px 4px;font-weight:600;border-top:1px solid var(--wam-line)}
+  #wam-exc-sub{padding:0 12px 6px;font-size:12px;color:var(--wam-muted)}
+  #wam-search{margin:0 12px 8px;padding:7px 10px;border:0;border-radius:8px;background:var(--wam-input);color:inherit;font:14px system-ui;outline:none}
+  #wam-search::placeholder{color:var(--wam-muted)}
+  #wam-list{overflow-y:auto;flex:1;min-height:60px}
+  .wam-sec{padding:6px 12px 2px;font-size:11px;text-transform:uppercase;letter-spacing:.04em;color:var(--wam-muted)}
+  .wam-row{display:flex;align-items:center;gap:8px;padding:7px 12px;cursor:pointer;border-bottom:1px solid var(--wam-line)}
+  .wam-row:hover{background:var(--wam-hover)}
+  .wam-name{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .wam-tag{font-size:10px;color:var(--wam-muted);border:1px solid var(--wam-line);border-radius:6px;padding:0 5px}
+  .wam-badge{background:#00a884;color:#111b21;border-radius:10px;padding:1px 7px;font-size:12px;font-weight:700}
+  .wam-empty{padding:12px;color:var(--wam-muted);text-align:center;font-size:12px}`;
+  document.head.appendChild(style);
+
+  // ---------------------------------------------------------------- elements
+  const rail = document.createElement('div');
+  rail.id = 'wam-rail';
+  const btn = document.createElement('button');
+  btn.id = 'wam-btn';
+  btn.type = 'button';
+  btn.title = 'Mark groups & channels as read';
+  btn.setAttribute('aria-label', 'Mark groups and channels as read');
+  btn.innerHTML = `<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.5 13l4 4L14 8"/><path d="M10 15.5l1.5 1.5L21 7"/></svg>`;
+  const count = document.createElement('span');
+  count.id = 'wam-count';
+  rail.append(btn, count);
+
+  const panel = document.createElement('div');
+  panel.id = 'wam-panel';
+  const head = document.createElement('div');
+  head.id = 'wam-head';
+  head.textContent = 'Mark groups & channels as read';
+  const optRow = document.createElement('div');
+  optRow.className = 'wam-optrow';
+  const summary = document.createElement('div');
+  summary.id = 'wam-summary';
+  const go = document.createElement('button');
+  go.id = 'wam-go';
+  go.type = 'button';
+  const status = document.createElement('div');
+  status.id = 'wam-status';
+  const excHead = document.createElement('div');
+  excHead.id = 'wam-exc-head';
+  excHead.textContent = 'Exceptions (kept unread)';
+  const excSub = document.createElement('div');
+  excSub.id = 'wam-exc-sub';
+  excSub.textContent = 'Tick a group or channel to skip it when marking all as read.';
+  const search = document.createElement('input');
+  search.id = 'wam-search';
+  search.type = 'search';
+  search.placeholder = 'Search groups and channels';
+  search.autocomplete = 'off';
+  const list = document.createElement('div');
+  list.id = 'wam-list';
+  panel.append(head, optRow, summary, go, status, excHead, excSub, search, list);
+  document.body.appendChild(panel);
+
+  const addToggle = (label, key) => {
+    const l = document.createElement('label');
+    const c = document.createElement('input');
+    c.type = 'checkbox';
+    c.checked = !!opts[key];
+    c.onchange = () => { opts[key] = c.checked; saveOpts(); renderAll(); };
+    l.append(c, ' ' + label);
+    optRow.appendChild(l);
+  };
+  addToggle('groups', 'groups');
+  addToggle('channels', 'channels');
+  addToggle('muted', 'includeMuted');
+  addToggle('archived', 'includeArchived');
+
+  // ------------------------------------------- mounting under "Unread DMs"
+  function findMetaAI() {
+    const b = document.querySelector('button[aria-label="Meta AI"]');
+    if (!b) return null;
+    let n = b;
+    while (n.parentElement && n.parentElement.children.length === 1) n = n.parentElement;
+    return n;
+  }
+
+  let mountQueued = false;
+  function ensureMounted() {
+    mountQueued = false;
+    const dms = document.querySelector('#wau-rail');
+    const dmsInRail = dms && !dms.classList.contains('wau-float');
+    const target = dmsInRail ? dms : (dms ? null : findMetaAI());
+    if (target) {
+      if (rail.previousElementSibling !== target || rail.parentElement !== target.parentElement) target.after(rail);
+      rail.classList.remove('wam-float');
+      const nav = document.querySelector('[data-testid="navbar-primary-section"] button:not(#wam-btn):not(#wau-btn)');
+      if (nav) rail.style.setProperty('--wam-icon', getComputedStyle(nav).color);
+    } else if (!rail.isConnected || !rail.classList.contains('wam-float')) {
+      rail.classList.add('wam-float');
+      document.body.appendChild(rail);
+    }
+  }
+  const queueMount = () => { if (!mountQueued) { mountQueued = true; requestAnimationFrame(ensureMounted); } };
+  new MutationObserver(queueMount).observe(document.body, { childList: true, subtree: true });
+  ensureMounted();
+
+  // ------------------------------------------------------------- open/close
+  const isOpen = () => panel.classList.contains('open');
+
+  function placePanel() {
+    const r = btn.getBoundingClientRect();
+    panel.classList.toggle('wam-light', !document.body.classList.contains('dark'));
+    if (rail.classList.contains('wam-float')) {
+      panel.style.left = 'auto';
+      panel.style.right = '16px';
+      panel.style.top = 'auto';
+      panel.style.bottom = (innerHeight - r.top + 8) + 'px';
+      panel.style.maxHeight = Math.max(240, r.top - 16) + 'px';
+    } else {
+      panel.style.right = 'auto';
+      panel.style.left = (r.right + 12) + 'px';
+      panel.style.bottom = 'auto';
+      panel.style.top = Math.max(8, r.top) + 'px';
+      panel.style.maxHeight = Math.max(240, innerHeight - r.top - 16) + 'px';
+    }
+  }
+
+  function setOpen(open) {
+    if (open) { placePanel(); search.value = ''; lastSig = ''; }
+    panel.classList.toggle('open', open);
+    btn.classList.toggle('active', open);
+    if (open) { refresh(); }
+  }
+
+  btn.onclick = (e) => { e.stopPropagation(); setOpen(!isOpen()); };
+  document.addEventListener('mousedown', (e) => {
+    if (isOpen() && !panel.contains(e.target) && !rail.contains(e.target)) setOpen(false);
+  }, true);
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && isOpen()) setOpen(false); });
+  addEventListener('resize', () => { if (isOpen()) placePanel(); });
+
+  // -------------------------------------------------------------------- data
+  const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+  const idOf = (c) => (c.id && c.id._serialized) || String(c.id);
+  const nameOf = (c) => c.formattedTitle || c.name || (c.contact && c.contact.name) || (c.id && c.id.user) || '?';
+  const hasUnread = (c) => c.unreadCount > 0 || c.unreadCount === -1;
+  const unreadN = (c) => (c.unreadCount > 0 ? c.unreadCount : (c.unreadCount === -1 ? 1 : 0));
+
+  function channelModels() {
+    try {
+      const mod = window.require('WAWebNewsletterCollection');
+      const coll = mod.NewsletterCollection || mod.default || mod;
+      return coll.getModelsArray ? coll.getModelsArray() : (coll._models || []);
+    } catch (_) { return []; }
+  }
+
+  let rows = []; // every group + channel: { id, name, kind, unread, muted, archived, raw }
+
+  async function loadRows() {
+    const out = [];
+    const chats = await WPP.chat.list();
+    for (const c of chats) {
+      if (!c.isGroup) continue;
+      out.push({ id: idOf(c), name: nameOf(c), kind: 'Group', unread: unreadN(c), muted: !!(c.mute && c.mute.isMuted), archived: !!c.archive, raw: c });
+    }
+    for (const m of channelModels()) {
+      out.push({ id: idOf(m), name: nameOf(m), kind: 'Channel', unread: unreadN(m), muted: !!(m.mute && m.mute.isMuted), archived: false, raw: m });
+    }
+    return out;
+  }
+
+  const kindOn = (r) => (r.kind === 'Group' ? opts.groups : opts.channels);
+  const pending = () => rows.filter((r) => r.unread > 0 && kindOn(r) && (opts.includeMuted || !r.muted) && (opts.includeArchived || !r.archived) && !opts.exceptions[r.id]);
+
+  // ------------------------------------------------------------------ marking
+  async function markChannel(m) {
+    const U = window.require('WAWebUpdateUnreadChatAction');
+    // same action WhatsApp uses for chats; signature differs between versions, so try both forms
+    try { await U.sendSeen({ chat: m, afterAvailable: false }); } catch (_) {}
+    await sleep(500);
+    if (m.unreadCount > 0) { try { await U.sendSeen(m, false); } catch (_) {} await sleep(500); }
+    if (m.unreadCount > 0) throw new Error('still unread');
+  }
+
+  let running = false;
+  async function markAll() {
+    if (running) return;
+    const targets = pending();
+    if (!targets.length) return;
+    running = true;
+    renderAll();
+    let ok = 0;
+    const failed = [];
+    for (let i = 0; i < targets.length; i++) {
+      const t = targets[i];
+      status.textContent = `Marking ${i + 1} of ${targets.length}...`;
+      try {
+        if (t.kind === 'Group') await WPP.chat.markIsRead(t.id);
+        else await markChannel(t.raw);
+        ok++;
+      } catch (err) {
+        failed.push(t.name);
+        console.warn('[WAM] could not mark as read:', t.kind, err);
+      }
+      await sleep(120 + Math.random() * 130); // gentle pace
+    }
+    running = false;
+    await refresh();
+    status.textContent = `Marked ${ok} as read.` + (failed.length ? ` ${failed.length} failed (${failed.slice(0, 3).join(', ')}${failed.length > 3 ? ', ...' : ''}).` : '');
+  }
+  go.onclick = markAll;
+
+  // ---------------------------------------------------------------- rendering
+  let lastSig = '';
+
+  function toggleException(r) {
+    if (opts.exceptions[r.id]) delete opts.exceptions[r.id];
+    else opts.exceptions[r.id] = r.name;
+    saveOpts();
+    lastSig = '';
+    renderAll();
+  }
+
+  function makeRow(r, checked) {
+    const row = document.createElement('div');
+    row.className = 'wam-row';
+    const cb = document.createElement('input');
+    cb.type = 'checkbox';
+    cb.checked = checked;
+    cb.onclick = (e) => e.stopPropagation();
+    cb.onchange = () => toggleException(r);
+    const name = document.createElement('div');
+    name.className = 'wam-name';
+    name.textContent = r.name;
+    const tag = document.createElement('span');
+    tag.className = 'wam-tag';
+    tag.textContent = r.kind;
+    row.append(cb, name, tag);
+    if (r.unread > 0) {
+      const b = document.createElement('span');
+      b.className = 'wam-badge';
+      b.textContent = r.unread > 999 ? '999+' : String(r.unread);
+      row.append(b);
+    }
+    row.onclick = () => toggleException(r);
+    return row;
+  }
+
+  const norm = (s) => String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
+
+  function renderAll() {
+    const p = pending();
+    const g = p.filter((r) => r.kind === 'Group').length;
+    const c = p.filter((r) => r.kind === 'Channel').length;
+    const skipped = rows.filter((r) => r.unread > 0 && kindOn(r) && opts.exceptions[r.id]).length;
+    count.textContent = p.length > 99 ? '99+' : String(p.length);
+    count.style.display = p.length ? 'block' : 'none';
+    btn.title = `Mark groups & channels as read (${p.length} unread)`;
+    summary.textContent = `${g} group${g === 1 ? '' : 's'} and ${c} channel${c === 1 ? '' : 's'} with unread` + (skipped ? ` (${skipped} kept unread by exceptions)` : '');
+    go.disabled = running || !p.length;
+    go.textContent = running ? 'Working...' : (p.length ? `Mark ${p.length} as read` : 'Nothing to mark');
+    if (!isOpen()) return;
+
+    const q = norm(search.value.trim());
+    const excIds = new Set(Object.keys(opts.exceptions));
+    const excRows = [...excIds].map((id) => rows.find((r) => r.id === id) || { id, name: opts.exceptions[id], kind: '?', unread: 0 })
+      .sort((a, b) => a.name.localeCompare(b.name, undefined, { sensitivity: 'base' }));
+    let others = rows.filter((r) => !excIds.has(r.id));
+    if (q) others = others.filter((r) => norm(r.name).includes(q));
+    else others = others.filter((r) => r.unread > 0);
+    others.sort((a, b) => b.unread - a.unread || a.name.localeCompare(b.name, undefined, { sensitivity: 'base' }));
+    const shown = others.slice(0, 40);
+
+    const sig = [excRows.map((r) => r.id + r.unread).join(','), shown.map((r) => r.id + ':' + r.unread).join(','), q, running].join('#');
+    if (sig === lastSig) return;
+    lastSig = sig;
+
+    const keep = list.scrollTop;
+    list.replaceChildren();
+    const sec = (t) => { const d = document.createElement('div'); d.className = 'wam-sec'; d.textContent = t; list.appendChild(d); };
+    if (excRows.length) { sec(`Exceptions (${excRows.length})`); excRows.forEach((r) => list.appendChild(makeRow(r, true))); }
+    sec(q ? 'Search results' : 'Unread now');
+    if (!shown.length) {
+      const e = document.createElement('div');
+      e.className = 'wam-empty';
+      e.textContent = q ? 'No match' : 'No other unread groups or channels';
+      list.appendChild(e);
+    }
+    shown.forEach((r) => list.appendChild(makeRow(r, false)));
+    if (others.length > shown.length) {
+      const e = document.createElement('div');
+      e.className = 'wam-empty';
+      e.textContent = `${others.length - shown.length} more - refine the search`;
+      list.appendChild(e);
+    }
+    list.scrollTop = keep;
+  }
+
+  search.addEventListener('input', () => { lastSig = ''; renderAll(); });
+
+  // ----------------------------------------------------------------- refresh
+  let busy = false;
+  async function refresh() {
+    if (busy || running) return;
+    if (!window.WPP || !WPP.isReady) { go.disabled = true; status.textContent = 'Waiting for WA-JS (needs the Unread DMs script)...'; return; }
+    busy = true;
+    try {
+      rows = await loadRows();
+      if (status.textContent.startsWith('Waiting')) status.textContent = '';
+      renderAll();
+    } catch (err) {
+      console.error('[WAM] refresh failed', err);
+    } finally {
+      busy = false;
+    }
+  }
+
+  setInterval(refresh, 5000);
+  setTimeout(refresh, 1500);
+})();

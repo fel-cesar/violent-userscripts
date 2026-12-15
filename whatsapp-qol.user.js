@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         WhatsApp Web - Quality of Life
 // @namespace    local.wa-qol
-// @version      0.2.0
+// @version      0.3.0
 // @description  Small layout tweaks with a cog menu to switch each one on or off. Now: collapse the chat list (edge handle, hover peek, Alt+Shift+L)
 // @match        https://web.whatsapp.com/*
 // @noframes
@@ -19,27 +19,34 @@
 
 (() => {
   'use strict';
-  const VERSION = '0.2.0'; // keep in sync with @version
+  const VERSION = '0.3.0'; // keep in sync with @version
   const ANIM_MS = 180;
   const PEEK_DELAY = 150; // hover on the edge this long before the list slides in
   const PEEK_LEAVE = 350; // after the mouse leaves, wait this long before the list slides out
 
   // ---------------------------------------------------------------- settings
   const KEY = 'wqol-opts';
-  // collapse: feature on/off · hidden: list currently collapsed · peek: hover peek · railToggle: extra rail button
+  // collapse: feature on/off · peek: hover peek · railToggle: extra rail button
+  // hidden (list currently collapsed) is NOT saved: WhatsApp always starts with the list visible.
   const opts = Object.assign(
-    { collapse: true, hidden: false, peek: true, railToggle: false },
+    { collapse: true, peek: true, railToggle: false },
     (() => { try { return JSON.parse(localStorage.getItem(KEY)) || {}; } catch (_) { return {}; } })()
   );
-  const saveOpts = () => { try { localStorage.setItem(KEY, JSON.stringify(opts)); } catch (_) {} };
+  opts.hidden = false;
+  const saveOpts = () => {
+    try { localStorage.setItem(KEY, JSON.stringify({ collapse: opts.collapse, peek: opts.peek, railToggle: opts.railToggle })); } catch (_) {}
+  };
   const isHidden = () => opts.collapse && opts.hidden; // the list is really collapsed
 
   // ------------------------------------------------------------------ styles
   const style = document.createElement('style');
   style.textContent = `
-  .wqol-rail{position:relative;width:40px;height:40px;display:flex;align-items:center;justify-content:center}
+  .wqol-rail{position:relative;width:40px;display:flex;flex-direction:column;align-items:center}
+  .wqol-sep{width:24px;height:1px;margin:5px 0 4px;background:rgba(134,150,160,.35)}
   #wqol-rail.wqol-float{position:fixed;right:16px;bottom:112px;z-index:99999;background:#00a884;border-radius:20px}
   #wqol-rail2.wqol-float{position:fixed;right:16px;bottom:160px;z-index:99999;background:#00a884;border-radius:20px}
+  .wqol-float .wqol-sep{display:none}
+  [data-wqol-line].wqol-line-off{border-left-color:transparent!important;box-shadow:none!important}
   .wqol-rbtn{position:relative;width:40px;height:40px;border:0;background:transparent;border-radius:8px;cursor:pointer;display:flex;align-items:center;justify-content:center;color:var(--wqol-icon,#8696a0)}
   .wqol-rbtn:hover,.wqol-rbtn.active{background:rgba(134,150,160,.2)}
   #wqol-rail2.wqol-off #wqol-tog{color:#00a884}
@@ -82,7 +89,9 @@
   btn.setAttribute('aria-label', 'Quality of Life options');
   btn.title = 'Quality of Life options v' + VERSION;
   btn.innerHTML = COG;
-  rail.appendChild(btn);
+  const sep = document.createElement('div');
+  sep.className = 'wqol-sep';
+  rail.append(btn, sep);
 
   // optional second rail button: collapse/expand the list (off by default, see the menu)
   const rail2 = document.createElement('div');
@@ -150,8 +159,8 @@
     } else {
       panel.style.right = 'auto';
       panel.style.left = (r.right + 12) + 'px';
-      panel.style.bottom = 'auto';
-      panel.style.top = Math.max(8, Math.min(r.top, innerHeight - 260)) + 'px';
+      panel.style.top = 'auto';
+      panel.style.bottom = Math.max(8, innerHeight - r.bottom) + 'px'; // grows upward from the cog
     }
   }
   function setOpen(open) {
@@ -208,6 +217,7 @@
       col.classList.toggle('wqol-peek', hidden && peek);
       if (!hidden) setTimeout(() => { measure(); placeEdge(); }, ANIM_MS + 30);
     }
+    markLines(hidden);
 
     tog.innerHTML = PANE(!hidden);
     tog.title = (hidden ? 'Show chat list' : 'Hide chat list') + ' (Alt+Shift+L)';
@@ -218,6 +228,37 @@
     edge.classList.toggle('light', !document.body.classList.contains('dark'));
     placeEdge();
     ensureMounted();
+  }
+
+  // A separate overlay layer next to the column draws a 1px border where the list used to start;
+  // it would stay visible as a vertical line, so find it and make it transparent while collapsed.
+  let lineEls = [];
+  function findLines() {
+    const out = [];
+    if (!col || !col.parentElement) return out;
+    for (const sib of col.parentElement.children) {
+      if (sib === col || sib.querySelector('#main')) continue; // never scan the open chat
+      const pos = getComputedStyle(sib).position;
+      if (pos !== 'absolute' && pos !== 'fixed') continue;
+      let seen = 0;
+      for (const e of [sib, ...sib.querySelectorAll('*')]) {
+        if (++seen > 600) break;
+        const cs = getComputedStyle(e);
+        if (cs.borderLeftWidth === '0px' || cs.borderLeftStyle === 'none') continue;
+        const r = e.getBoundingClientRect();
+        if (r.height > innerHeight * 0.5 && Math.abs(r.left - geom.left) <= 3) out.push(e);
+      }
+    }
+    return out;
+  }
+  function markLines(hidden) {
+    if (hidden) {
+      if (!lineEls.length || lineEls.some((e) => !e.isConnected)) {
+        lineEls = findLines();
+        lineEls.forEach((e) => e.setAttribute('data-wqol-line', ''));
+      }
+      lineEls.forEach((e) => e.classList.add('wqol-line-off'));
+    } else lineEls.forEach((e) => e.classList.remove('wqol-line-off'));
   }
 
   function placeEdge() {
@@ -285,13 +326,6 @@
   }, true);
 
   // --------------------------------------------------------------- mounting
-  function findMetaAI() {
-    const b = document.querySelector('button[aria-label="Meta AI"]');
-    if (!b) return null;
-    let n = b;
-    while (n.parentElement && n.parentElement.children.length === 1) n = n.parentElement;
-    return n;
-  }
   // WhatsApp's splash screen has no side rail yet: stay hidden until the app UI exists
   const appLoaded = () => !!document.querySelector('[data-testid="navbar-primary-section"], #pane-side');
 
@@ -305,20 +339,21 @@
     }
     if (!edge.isConnected) document.body.appendChild(edge);
 
-    // sit under the other two scripts' buttons when they are in the rail
-    const prev = ['#wam-rail', '#wau-rail']
-      .map((s) => document.querySelector(s))
-      .find((el) => el && !/-float\b/.test(el.className));
-    const target = prev || (document.querySelector('#wau-rail, #wam-rail') ? null : findMetaAI());
+    // the cog lives at the bottom of the rail, above the Media icon (footer section)
+    const flist = (document.querySelector('[data-testid="navbar-footer-section"]') || {}).firstElementChild;
+    const anchor = flist && [...flist.children].find((c) => c !== rail && c !== rail2);
     const iconEl = document.querySelector('[data-testid="navbar-primary-section"] button:not(.wqol-rbtn):not(#wam-btn):not(#wau-btn)');
-    if (target) {
-      if (rail.previousElementSibling !== target || rail.parentElement !== target.parentElement) target.after(rail);
+    const iconColor = iconEl ? getComputedStyle(iconEl).color : '';
+    if (anchor) {
+      const next = rail.nextElementSibling;
+      if (rail.parentElement !== flist || (next !== anchor && next !== rail2)) flist.insertBefore(rail, anchor);
       rail.classList.remove('wqol-float');
-      if (iconEl) rail.style.setProperty('--wqol-icon', getComputedStyle(iconEl).color);
     } else if (!rail.isConnected || !rail.classList.contains('wqol-float')) {
+      // footer not found (WhatsApp changed its layout): floating button instead
       rail.classList.add('wqol-float');
       document.body.appendChild(rail);
     }
+    if (iconColor) rail.style.setProperty('--wqol-icon', iconColor);
 
     // optional toggle button right under the cog
     if (opts.collapse && opts.railToggle) {
@@ -328,8 +363,8 @@
       } else {
         rail2.classList.remove('wqol-float');
         if (rail2.previousElementSibling !== rail || rail2.parentElement !== rail.parentElement) rail.after(rail2);
-        if (iconEl) rail2.style.setProperty('--wqol-icon', getComputedStyle(iconEl).color);
       }
+      if (iconColor) rail2.style.setProperty('--wqol-icon', iconColor);
     } else rail2.remove();
 
     // (re)attach to the column; WhatsApp may re-render it

@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         WhatsApp Web - Mark groups & channels read
 // @namespace    local.wa-mark-read
-// @version      0.5.1
+// @version      0.6.0
 // @description  Rail button under "Unread DMs": mark all groups and channels as read, with a keep-unread exceptions list
 // @match        https://web.whatsapp.com/*
 // @noframes
@@ -19,7 +19,7 @@
 
 (() => {
   'use strict';
-  const VERSION = '0.5.1'; // keep in sync with @version
+  const VERSION = '0.6.0'; // keep in sync with @version
   const DEBOUNCE_MS = 4000; // auto-read on receive waits for this much quiet before marking
 
   // ---------------------------------------------------------------- settings
@@ -38,8 +38,12 @@
   #wam-rail.wam-float{position:fixed;right:16px;bottom:64px;z-index:99999;background:#00a884;border-radius:20px}
   #wam-btn{position:relative;width:40px;height:40px;border:0;background:transparent;border-radius:8px;cursor:pointer;display:flex;align-items:center;justify-content:center;color:var(--wam-icon,#8696a0)}
   #wam-btn:hover,#wam-btn.active{background:rgba(134,150,160,.2)}
-  #wam-rail.wam-auto #wam-btn{color:#00a884}
-  #wam-rail.wam-auto::before{content:'';position:absolute;right:6px;bottom:6px;width:8px;height:8px;border-radius:50%;background:#00a884;box-shadow:0 0 0 2px rgba(17,27,33,.9);pointer-events:none;z-index:1}
+  .wam-b{position:absolute;bottom:3px;width:13px;height:13px;display:none;pointer-events:none;z-index:1;color:#00a884;filter:drop-shadow(0 0 1.5px rgba(17,27,33,.95)) drop-shadow(0 0 1px rgba(17,27,33,.95))}
+  .wam-b svg{display:block}
+  #wam-rail.wam-recv #wam-b-recv{display:block;right:3px}
+  #wam-rail.wam-time #wam-b-time{display:block;left:3px}
+  #wam-rail.wam-loading .wam-b{display:none!important}
+  #wam-rail.wam-float .wam-b{color:#111b21;filter:none}
   #wam-rail.wam-loading #wam-count{display:none!important}
   #wam-rail.wam-loading #wam-btn{opacity:.55}
   #wam-rail.wam-loading::after{content:'';position:absolute;inset:5px;border:2px solid transparent;border-top-color:#00a884;border-radius:50%;animation:wam-spin .8s linear infinite;pointer-events:none}
@@ -98,7 +102,16 @@
   btn.innerHTML = `<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.5 13l4 4L14 8"/><path d="M10 15.5l1.5 1.5L21 7"/></svg>`;
   const count = document.createElement('span');
   count.id = 'wam-count';
-  rail.append(btn, count);
+  // auto-read badges: bolt = auto on receive, clock = auto every N minutes (both can show at once)
+  const bRecv = document.createElement('span');
+  bRecv.id = 'wam-b-recv';
+  bRecv.className = 'wam-b';
+  bRecv.innerHTML = '<svg width="13" height="13" viewBox="0 0 24 24" fill="currentColor" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round" aria-hidden="true"><path d="M13 2 4 14h7l-1 8 9-12h-7z"/></svg>';
+  const bTime = document.createElement('span');
+  bTime.id = 'wam-b-time';
+  bTime.className = 'wam-b';
+  bTime.innerHTML = '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9.5"/><path d="M12 6.5V12l3.5 2"/></svg>';
+  rail.append(btn, count, bRecv, bTime);
 
   const panel = document.createElement('div');
   panel.id = 'wam-panel';
@@ -180,7 +193,8 @@
     const on = [opts.groups && 'groups', opts.channels && 'channels', opts.includeMuted && 'muted', opts.includeArchived && 'archived'].filter(Boolean);
     const auto = [opts.autoReceive && 'on receive', opts.autoEvery && 'every ' + (opts.autoEvery === 60 ? '1 h' : opts.autoEvery + ' min')].filter(Boolean);
     autoLabel = auto.join(' + ');
-    rail.classList.toggle('wam-auto', !!autoLabel);
+    rail.classList.toggle('wam-recv', !!opts.autoReceive);
+    rail.classList.toggle('wam-time', !!opts.autoEvery);
     btn.title = 'Mark groups & channels as read v' + VERSION + (autoLabel ? ' · auto-read: ' + autoLabel : '');
     optSum.textContent = (on.length ? on.join(', ') : 'nothing selected') + '  ·  auto: ' + (auto.length ? auto.join(' + ') : 'off');
   }

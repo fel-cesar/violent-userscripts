@@ -31,16 +31,16 @@ Adds a rail button under the Unread DMs one.
 - One click opens a panel, and a second click on "Mark N as read" marks all unread groups and channels as read.
 - Exceptions: chats you want to keep unread (collapsible list, remembered).
 - Options (collapsible menu): include groups, channels, muted, archived.
-- Optional auto-read: when messages arrive (short debounce) and/or every 5 min to 1 hour. Off by default.
+- Optional auto-read: when messages arrive (short debounce) and/or every 5 min to 1 hour. Off by default. Small badges on the rail icon show which mode is on: a bolt for on receive, a clock for the timer.
 - **Needs the Unread DMs script installed**, because that one loads WA-JS.
 
 ### WhatsApp Web - Quality of Life
 
 [![Install with Violentmonkey](https://img.shields.io/badge/Quality%20of%20Life-Install%20with%20Violentmonkey-00a884?style=for-the-badge)](https://raw.githubusercontent.com/fel-cesar/violent-userscripts/main/whatsapp-qol.user.js)
 
-Small layout tweaks, each with its own switch in a cog menu (the rail button). Standalone: it needs neither WA-JS nor the other scripts.
+Small layout tweaks, each with its own switch in a cog menu (the cog at the bottom of the side rail, above Media). Standalone: it needs neither WA-JS nor the other scripts.
 
-- Collapse the chat list so the open chat gets the full width: a handle on the divider, or `Alt+Shift+L`. The state is remembered.
+- Collapse the chat list so the open chat gets the full width: a handle on the divider, or `Alt+Shift+L`. WhatsApp always starts with the list visible.
 - Hover peek: while the list is hidden, point at its edge and it slides over the chat; picking a chat closes it again.
 - Optional toggle button in the side rail (off by default).
 

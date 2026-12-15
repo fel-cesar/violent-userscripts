@@ -31,16 +31,16 @@ Adiciona um botão na barra lateral, abaixo do Unread DMs.
 - Um clique abre um painel, e um segundo clique em "Mark N as read" marca como lidos todos os grupos e canais não lidos.
 - Exceções: conversas que você quer manter não lidas (lista recolhível, com o estado lembrado).
 - Opções (menu recolhível): incluir grupos, canais, silenciados e arquivados.
-- Leitura automática opcional: ao receber mensagens (com um pequeno atraso para agrupar) e/ou a cada 5 min até 1 hora. Desligada por padrão.
+- Leitura automática opcional: ao receber mensagens (com um pequeno atraso para agrupar) e/ou a cada 5 min até 1 hora. Desligada por padrão. Pequenos selos no ícone da barra mostram o modo ativo: um raio para ao receber e um relógio para o intervalo.
 - **Requer o script Unread DMs instalado**, pois é ele que carrega o WA-JS.
 
 ### WhatsApp Web - Quality of Life (pequenos ajustes de layout)
 
 [![Install with Violentmonkey](https://img.shields.io/badge/Quality%20of%20Life-Install%20with%20Violentmonkey-00a884?style=for-the-badge)](https://raw.githubusercontent.com/fel-cesar/violent-userscripts/main/whatsapp-qol.user.js)
 
-Pequenos ajustes de layout, cada um com seu interruptor em um menu de engrenagem (o botão da barra lateral). Funciona sozinho: não precisa do WA-JS nem dos outros scripts.
+Pequenos ajustes de layout, cada um com seu interruptor em um menu de engrenagem (a engrenagem no fim da barra lateral, acima de Media). Funciona sozinho: não precisa do WA-JS nem dos outros scripts.
 
-- Recolhe a lista de conversas para a conversa aberta ocupar a largura toda: uma alça na divisória ou `Alt+Shift+L`. O estado é lembrado.
+- Recolhe a lista de conversas para a conversa aberta ocupar a largura toda: uma alça na divisória ou `Alt+Shift+L`. O WhatsApp sempre começa com a lista visível.
 - Espiar ao passar o mouse: com a lista escondida, aponte para a borda e ela desliza sobre a conversa; escolher uma conversa a fecha de novo.
 - Botão opcional na barra lateral para recolher/mostrar (desligado por padrão).
 

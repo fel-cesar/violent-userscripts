@@ -38,10 +38,11 @@ Adds a rail button under the Unread DMs one.
 
 [![Install with Violentmonkey](https://img.shields.io/badge/Quality%20of%20Life-Install%20with%20Violentmonkey-00a884?style=for-the-badge)](https://raw.githubusercontent.com/fel-cesar/violent-userscripts/main/whatsapp-qol.user.js)
 
-Small layout tweaks with no menus. Standalone: it needs neither WA-JS nor the other scripts.
+Small layout tweaks, each with its own switch in a cog menu (the rail button). Standalone: it needs neither WA-JS nor the other scripts.
 
-- Collapse the chat list so the open chat gets the full width: rail button, a handle on the divider, or `Alt+Shift+L`. The state is remembered.
+- Collapse the chat list so the open chat gets the full width: a handle on the divider, or `Alt+Shift+L`. The state is remembered.
 - Hover peek: while the list is hidden, point at its edge and it slides over the chat; picking a chat closes it again.
+- Optional toggle button in the side rail (off by default).
 
 ## Updating
 

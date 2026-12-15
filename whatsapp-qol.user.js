@@ -1,8 +1,8 @@
 // ==UserScript==
 // @name         WhatsApp Web - Quality of Life
 // @namespace    local.wa-qol
-// @version      0.1.0
-// @description  Small layout tweaks with no menus: collapse the chat list (rail button, edge handle, hover peek, Alt+Shift+L)
+// @version      0.2.0
+// @description  Small layout tweaks with a cog menu to switch each one on or off. Now: collapse the chat list (edge handle, hover peek, Alt+Shift+L)
 // @match        https://web.whatsapp.com/*
 // @noframes
 // @homepageURL  https://github.com/fel-cesar/violent-userscripts
@@ -15,57 +15,156 @@
 // Standalone: needs neither WA-JS nor the other scripts. It only moves layout around.
 // The chat list sits in one column next to the chat; we find it from #side (WhatsApp's class
 // names are generated and change often) and shrink it to 0 width. Nothing is removed from the page.
+// The rail button is a cog: it opens a small menu with one switch per feature.
 
 (() => {
   'use strict';
-  const VERSION = '0.1.0'; // keep in sync with @version
+  const VERSION = '0.2.0'; // keep in sync with @version
   const ANIM_MS = 180;
   const PEEK_DELAY = 150; // hover on the edge this long before the list slides in
   const PEEK_LEAVE = 350; // after the mouse leaves, wait this long before the list slides out
 
   // ---------------------------------------------------------------- settings
   const KEY = 'wqol-opts';
+  // collapse: feature on/off · hidden: list currently collapsed · peek: hover peek · railToggle: extra rail button
   const opts = Object.assign(
-    { hidden: false },
+    { collapse: true, hidden: false, peek: true, railToggle: false },
     (() => { try { return JSON.parse(localStorage.getItem(KEY)) || {}; } catch (_) { return {}; } })()
   );
-  const saveOpts = () => { try { localStorage.setItem(KEY, JSON.stringify({ hidden: opts.hidden })); } catch (_) {} };
+  const saveOpts = () => { try { localStorage.setItem(KEY, JSON.stringify(opts)); } catch (_) {} };
+  const isHidden = () => opts.collapse && opts.hidden; // the list is really collapsed
 
   // ------------------------------------------------------------------ styles
   const style = document.createElement('style');
   style.textContent = `
-  #wqol-rail{position:relative;width:40px;height:40px;display:flex;align-items:center;justify-content:center}
+  .wqol-rail{position:relative;width:40px;height:40px;display:flex;align-items:center;justify-content:center}
   #wqol-rail.wqol-float{position:fixed;right:16px;bottom:112px;z-index:99999;background:#00a884;border-radius:20px}
-  #wqol-btn{position:relative;width:40px;height:40px;border:0;background:transparent;border-radius:8px;cursor:pointer;display:flex;align-items:center;justify-content:center;color:var(--wqol-icon,#8696a0)}
-  #wqol-btn:hover{background:rgba(134,150,160,.2)}
-  #wqol-rail.wqol-off #wqol-btn{color:#00a884}
+  #wqol-rail2.wqol-float{position:fixed;right:16px;bottom:160px;z-index:99999;background:#00a884;border-radius:20px}
+  .wqol-rbtn{position:relative;width:40px;height:40px;border:0;background:transparent;border-radius:8px;cursor:pointer;display:flex;align-items:center;justify-content:center;color:var(--wqol-icon,#8696a0)}
+  .wqol-rbtn:hover,.wqol-rbtn.active{background:rgba(134,150,160,.2)}
+  #wqol-rail2.wqol-off #wqol-tog{color:#00a884}
   [data-wqol-col]{transition:flex-basis ${ANIM_MS}ms ease,max-width ${ANIM_MS}ms ease,width ${ANIM_MS}ms ease,min-width ${ANIM_MS}ms ease}
-  [data-wqol-col].wqol-hidden{flex:0 0 0!important;flex-basis:0!important;width:0!important;min-width:0!important;max-width:0!important;overflow:hidden!important;border:0!important;visibility:hidden;transition:flex-basis ${ANIM_MS}ms ease,max-width ${ANIM_MS}ms ease,width ${ANIM_MS}ms ease,min-width ${ANIM_MS}ms ease,visibility 0s linear ${ANIM_MS}ms}
+  [data-wqol-col].wqol-hidden{flex:0 0 0!important;flex-basis:0!important;width:0!important;min-width:0!important;max-width:0!important;padding:0!important;margin:0!important;overflow:hidden!important;border:0!important;box-shadow:none!important;visibility:hidden;transition:flex-basis ${ANIM_MS}ms ease,max-width ${ANIM_MS}ms ease,width ${ANIM_MS}ms ease,min-width ${ANIM_MS}ms ease,visibility 0s linear ${ANIM_MS}ms}
   [data-wqol-col].wqol-peek{position:fixed!important;top:0;bottom:0;left:var(--wqol-left)!important;width:var(--wqol-w)!important;max-width:none!important;min-width:0!important;flex:none!important;z-index:99990;box-shadow:8px 0 28px #0009;animation:wqol-in ${ANIM_MS}ms ease}
   @keyframes wqol-in{from{transform:translateX(-14px);opacity:0}to{transform:none;opacity:1}}
-  #wqol-edge{position:fixed;top:50%;width:16px;height:84px;margin-top:-42px;z-index:99995;display:none;align-items:center;justify-content:center;cursor:pointer;transition:left ${ANIM_MS}ms ease}
+  #wqol-edge{position:fixed;top:50%;width:30px;height:140px;margin-top:-70px;z-index:99995;display:none;align-items:center;justify-content:center;cursor:pointer;transition:left ${ANIM_MS}ms ease}
   #wqol-edge.on{display:flex}
-  #wqol-edge i{width:14px;height:44px;border-radius:7px;background:#202c33;color:#aebac1;box-shadow:0 1px 6px #0006;display:flex;align-items:center;justify-content:center;opacity:0;transition:opacity .12s}
+  #wqol-edge i{width:24px;height:76px;border-radius:12px;background:#202c33;color:#aebac1;box-shadow:0 1px 8px #0007;display:flex;align-items:center;justify-content:center;opacity:0;transition:opacity .12s,background .12s}
   #wqol-edge.light i{background:#fff;color:#54656f}
   #wqol-edge:hover i,#wqol-edge.hidden i{opacity:1}
-  #wqol-edge.hidden:not(:hover) i{opacity:.4}`;
+  #wqol-edge.hidden:not(:hover) i{opacity:.55}
+  #wqol-edge:hover i{background:#00a884;color:#111b21}
+  #wqol-panel{position:fixed;z-index:99999;width:290px;display:none;flex-direction:column;border-radius:12px;box-shadow:0 4px 20px #0007;font:14px system-ui;overflow:hidden;background:#202c33;color:#e9edef;--q-line:#2a3942;--q-muted:#8696a0;--q-hover:#2a3942}
+  #wqol-panel.wqol-light{background:#fff;color:#111b21;--q-line:#e9edef;--q-muted:#667781;--q-hover:#f0f2f5}
+  #wqol-panel.open{display:flex}
+  #wqol-head{padding:10px 12px 6px;font-weight:600;display:flex;align-items:baseline;justify-content:space-between}
+  .wqol-ver{font:400 11px system-ui;color:var(--q-muted)}
+  .wqol-row{display:flex;align-items:flex-start;gap:8px;padding:8px 12px;cursor:pointer}
+  .wqol-row:hover{background:var(--q-hover)}
+  .wqol-row input{margin:2px 0 0;accent-color:#00a884}
+  .wqol-row small{display:block;color:var(--q-muted);font-size:11px;margin-top:1px}
+  .wqol-sub{padding-left:34px;padding-top:5px;padding-bottom:5px;font-size:13px}
+  .wqol-sub.dis{opacity:.4;pointer-events:none}
+  .wqol-foot{padding:6px 12px 10px;border-top:1px solid var(--q-line);font-size:11px;color:var(--q-muted)}`;
   document.head.appendChild(style);
 
   // ---------------------------------------------------------------- elements
-  const ICON = (open) => `<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4.5" width="18" height="15" rx="2.5"/><path d="M9.5 4.5v15"/><path d="${open ? 'M16.5 9.5l-2.5 2.5 2.5 2.5' : 'M14 9.5l2.5 2.5-2.5 2.5'}"/></svg>`;
+  const COG = '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>';
+  const PANE = (open) => `<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4.5" width="18" height="15" rx="2.5"/><path d="M9.5 4.5v15"/><path d="${open ? 'M16.5 9.5l-2.5 2.5 2.5 2.5' : 'M14 9.5l2.5 2.5-2.5 2.5'}"/></svg>`;
 
   const rail = document.createElement('div');
   rail.id = 'wqol-rail';
+  rail.className = 'wqol-rail';
   const btn = document.createElement('button');
   btn.id = 'wqol-btn';
+  btn.className = 'wqol-rbtn';
   btn.type = 'button';
-  btn.setAttribute('aria-label', 'Collapse or expand the chat list');
+  btn.setAttribute('aria-label', 'Quality of Life options');
+  btn.title = 'Quality of Life options v' + VERSION;
+  btn.innerHTML = COG;
   rail.appendChild(btn);
+
+  // optional second rail button: collapse/expand the list (off by default, see the menu)
+  const rail2 = document.createElement('div');
+  rail2.id = 'wqol-rail2';
+  rail2.className = 'wqol-rail';
+  const tog = document.createElement('button');
+  tog.id = 'wqol-tog';
+  tog.className = 'wqol-rbtn';
+  tog.type = 'button';
+  tog.setAttribute('aria-label', 'Collapse or expand the chat list');
+  rail2.appendChild(tog);
 
   const edge = document.createElement('div');
   edge.id = 'wqol-edge';
   const edgeI = document.createElement('i');
   edge.appendChild(edgeI);
+
+  // ---------------------------------------------------------------- the menu
+  const panel = document.createElement('div');
+  panel.id = 'wqol-panel';
+  const head = document.createElement('div');
+  head.id = 'wqol-head';
+  head.innerHTML = '<span>Quality of Life</span><span class="wqol-ver">v' + VERSION + '</span>';
+  panel.appendChild(head);
+
+  function addRow(key, title, hint, sub) {
+    const row = document.createElement('label');
+    row.className = 'wqol-row' + (sub ? ' wqol-sub' : '');
+    const cb = document.createElement('input');
+    cb.type = 'checkbox';
+    cb.checked = !!opts[key];
+    const txt = document.createElement('span');
+    txt.innerHTML = '<span>' + title + '</span>' + (hint ? '<small>' + hint + '</small>' : '');
+    row.append(cb, txt);
+    cb.addEventListener('change', () => { opts[key] = cb.checked; saveOpts(); apply(); syncMenu(); });
+    panel.appendChild(row);
+    return { row, cb };
+  }
+  const rows = {
+    collapse: addRow('collapse', 'Collapse chat list', 'Handle on the divider and Alt+Shift+L hide it so the chat gets the full width.'),
+    peek: addRow('peek', 'Hover peek', 'Point at the left edge while hidden to slide the list over the chat.', true),
+    railToggle: addRow('railToggle', 'Toggle button in the side rail', 'An extra rail icon that hides or shows the list.', true),
+  };
+  const foot = document.createElement('div');
+  foot.className = 'wqol-foot';
+  foot.textContent = 'More tweaks will show up here as switches.';
+  panel.appendChild(foot);
+  document.body.appendChild(panel);
+
+  function syncMenu() {
+    for (const k of Object.keys(rows)) rows[k].cb.checked = !!opts[k];
+    rows.peek.row.classList.toggle('dis', !opts.collapse);
+    rows.railToggle.row.classList.toggle('dis', !opts.collapse);
+  }
+
+  const isOpen = () => panel.classList.contains('open');
+  function placePanel() {
+    const r = btn.getBoundingClientRect();
+    panel.classList.toggle('wqol-light', !document.body.classList.contains('dark'));
+    if (rail.classList.contains('wqol-float')) {
+      panel.style.left = 'auto';
+      panel.style.right = '16px';
+      panel.style.top = 'auto';
+      panel.style.bottom = (innerHeight - r.top + 8) + 'px';
+    } else {
+      panel.style.right = 'auto';
+      panel.style.left = (r.right + 12) + 'px';
+      panel.style.bottom = 'auto';
+      panel.style.top = Math.max(8, Math.min(r.top, innerHeight - 260)) + 'px';
+    }
+  }
+  function setOpen(open) {
+    if (open && !rail.isConnected) return; // still on the splash screen
+    if (open) { placePanel(); syncMenu(); }
+    panel.classList.toggle('open', open);
+    btn.classList.toggle('active', open);
+  }
+  btn.addEventListener('click', (e) => { e.stopPropagation(); setOpen(!isOpen()); });
+  document.addEventListener('mousedown', (e) => {
+    if (isOpen() && !panel.contains(e.target) && !rail.contains(e.target)) setOpen(false);
+  }, true);
+  addEventListener('resize', () => { if (isOpen()) placePanel(); });
 
   // ----------------------------------------------------------- find the column
   // Walk up from #side to the child of the flex row that also holds the open chat.
@@ -97,54 +196,57 @@
     geom.width = r.width;
     geom.ratio = row.width ? r.width / row.width : 0.4;
   }
-
   const peekWidth = () => Math.round((col.parentElement.getBoundingClientRect().width || window.innerWidth) * geom.ratio) || geom.width;
 
   function apply() {
-    if (!col) return;
-    const hidden = opts.hidden;
-    if (!hidden) peek = false;
-    if (hidden && peek) col.style.setProperty('--wqol-w', peekWidth() + 'px');
-    col.style.setProperty('--wqol-left', geom.left + 'px');
-    col.classList.toggle('wqol-hidden', hidden && !peek);
-    col.classList.toggle('wqol-peek', hidden && peek);
-    if (!hidden) requestAnimationFrame(() => setTimeout(() => { measure(); placeEdge(); }, ANIM_MS + 30));
+    const hidden = isHidden();
+    if (!hidden || !opts.peek) peek = false;
+    if (col) {
+      if (hidden && peek) col.style.setProperty('--wqol-w', peekWidth() + 'px');
+      col.style.setProperty('--wqol-left', geom.left + 'px');
+      col.classList.toggle('wqol-hidden', hidden && !peek);
+      col.classList.toggle('wqol-peek', hidden && peek);
+      if (!hidden) setTimeout(() => { measure(); placeEdge(); }, ANIM_MS + 30);
+    }
 
-    rail.classList.toggle('wqol-off', hidden);
-    btn.innerHTML = ICON(!hidden);
-    btn.title = (hidden ? 'Show chat list' : 'Hide chat list') + ' (Alt+Shift+L) · QoL v' + VERSION;
-    edgeI.innerHTML = `<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="${hidden ? 'M9 5l7 7-7 7' : 'M15 5l-7 7 7 7'}"/></svg>`;
-    edge.title = hidden ? 'Show chat list' : 'Hide chat list';
+    tog.innerHTML = PANE(!hidden);
+    tog.title = (hidden ? 'Show chat list' : 'Hide chat list') + ' (Alt+Shift+L)';
+    rail2.classList.toggle('wqol-off', hidden);
+    edgeI.innerHTML = `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="${hidden ? 'M9 5l7 7-7 7' : 'M15 5l-7 7 7 7'}"/></svg>`;
+    edge.title = (hidden ? 'Show chat list' : 'Hide chat list') + ' (Alt+Shift+L)';
     edge.classList.toggle('hidden', hidden);
     edge.classList.toggle('light', !document.body.classList.contains('dark'));
     placeEdge();
+    ensureMounted();
   }
 
   function placeEdge() {
-    if (!col) { edge.classList.remove('on'); return; }
-    edge.classList.add('on');
-    const x = !opts.hidden ? geom.left + geom.width : (peek ? geom.left + peekWidth() : geom.left);
-    edge.style.left = (x - (opts.hidden && !peek ? 0 : 8)) + 'px';
+    const show = !!col && opts.collapse && rail.isConnected;
+    edge.classList.toggle('on', show);
+    if (!show) return;
+    const hidden = isHidden();
+    const x = !hidden ? geom.left + geom.width : (peek ? geom.left + peekWidth() : geom.left);
+    edge.style.left = (x - (hidden && !peek ? 0 : 15)) + 'px';
   }
 
   function setHidden(v) {
     clearTimeout(peekTimer); clearTimeout(leaveTimer);
     if (!col) col = findCol();
-    if (col && !opts.hidden) measure();
+    if (col && !isHidden()) measure();
     opts.hidden = v;
     peek = false;
     saveOpts();
     apply();
   }
-  const toggle = () => setHidden(!opts.hidden);
+  const toggle = () => { if (opts.collapse) setHidden(!opts.hidden); };
 
-  btn.addEventListener('click', toggle);
-  edge.addEventListener('click', () => { if (opts.hidden && peek) { setHidden(false); } else toggle(); });
+  tog.addEventListener('click', toggle);
+  edge.addEventListener('click', () => { if (isHidden() && peek) setHidden(false); else toggle(); });
 
   // --------------------------------------------------------------- hover peek
   const startPeek = () => {
     clearTimeout(leaveTimer);
-    if (!opts.hidden || peek) return;
+    if (!isHidden() || !opts.peek || peek) return;
     clearTimeout(peekTimer);
     peekTimer = setTimeout(() => { peek = true; apply(); }, PEEK_DELAY);
   };
@@ -154,7 +256,7 @@
   };
   const endPeek = (delay) => {
     clearTimeout(peekTimer); clearTimeout(leaveTimer);
-    if (!opts.hidden) return;
+    if (!isHidden()) return;
     leaveTimer = setTimeout(() => {
       if (!peek) return;
       if (typingInside() || edge.matches(':hover') || (col && col.matches(':hover'))) return;
@@ -175,8 +277,11 @@
 
   // ----------------------------------------------------------------- shortcut
   document.addEventListener('keydown', (e) => {
-    if (e.altKey && e.shiftKey && !e.ctrlKey && !e.metaKey && e.code === 'KeyL') { e.preventDefault(); toggle(); return; }
-    if (e.key === 'Escape' && peek && !typingInside()) { peek = false; apply(); }
+    if (e.altKey && e.shiftKey && !e.ctrlKey && !e.metaKey && e.code === 'KeyL' && opts.collapse) { e.preventDefault(); toggle(); return; }
+    if (e.key === 'Escape') {
+      if (isOpen()) setOpen(false);
+      else if (peek && !typingInside()) { peek = false; apply(); }
+    }
   }, true);
 
   // --------------------------------------------------------------- mounting
@@ -193,10 +298,9 @@
   let mountQueued = false;
   function ensureMounted() {
     mountQueued = false;
-    const loaded = appLoaded();
-    if (!loaded) {
-      if (rail.isConnected) rail.remove();
-      if (edge.isConnected) edge.remove();
+    if (!appLoaded()) {
+      rail.remove(); rail2.remove(); edge.remove();
+      if (isOpen()) setOpen(false);
       return;
     }
     if (!edge.isConnected) document.body.appendChild(edge);
@@ -206,15 +310,27 @@
       .map((s) => document.querySelector(s))
       .find((el) => el && !/-float\b/.test(el.className));
     const target = prev || (document.querySelector('#wau-rail, #wam-rail') ? null : findMetaAI());
+    const iconEl = document.querySelector('[data-testid="navbar-primary-section"] button:not(.wqol-rbtn):not(#wam-btn):not(#wau-btn)');
     if (target) {
       if (rail.previousElementSibling !== target || rail.parentElement !== target.parentElement) target.after(rail);
       rail.classList.remove('wqol-float');
-      const nav = document.querySelector('[data-testid="navbar-primary-section"] button:not(#wqol-btn):not(#wam-btn):not(#wau-btn)');
-      if (nav) rail.style.setProperty('--wqol-icon', getComputedStyle(nav).color);
+      if (iconEl) rail.style.setProperty('--wqol-icon', getComputedStyle(iconEl).color);
     } else if (!rail.isConnected || !rail.classList.contains('wqol-float')) {
       rail.classList.add('wqol-float');
       document.body.appendChild(rail);
     }
+
+    // optional toggle button right under the cog
+    if (opts.collapse && opts.railToggle) {
+      if (rail.classList.contains('wqol-float')) {
+        rail2.classList.add('wqol-float');
+        if (rail2.parentElement !== document.body) document.body.appendChild(rail2);
+      } else {
+        rail2.classList.remove('wqol-float');
+        if (rail2.previousElementSibling !== rail || rail2.parentElement !== rail.parentElement) rail.after(rail2);
+        if (iconEl) rail2.style.setProperty('--wqol-icon', getComputedStyle(iconEl).color);
+      }
+    } else rail2.remove();
 
     // (re)attach to the column; WhatsApp may re-render it
     const c = findCol();
@@ -224,10 +340,10 @@
       measure(); // first sight: the column is still in its natural position, even if we collapse next
       apply();
     }
+    placeEdge();
   }
   const queueMount = () => { if (!mountQueued) { mountQueued = true; requestAnimationFrame(ensureMounted); } };
   new MutationObserver(queueMount).observe(document.body, { childList: true, subtree: true });
-  window.addEventListener('resize', () => { if (!opts.hidden) { measure(); } placeEdge(); if (peek) apply(); });
-  btn.innerHTML = ICON(!opts.hidden);
-  ensureMounted();
+  window.addEventListener('resize', () => { if (!isHidden()) measure(); placeEdge(); if (peek) apply(); });
+  apply();
 })();

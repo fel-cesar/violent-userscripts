@@ -38,10 +38,11 @@ Adiciona um botão na barra lateral, abaixo do Unread DMs.
 
 [![Install with Violentmonkey](https://img.shields.io/badge/Quality%20of%20Life-Install%20with%20Violentmonkey-00a884?style=for-the-badge)](https://raw.githubusercontent.com/fel-cesar/violent-userscripts/main/whatsapp-qol.user.js)
 
-Pequenos ajustes de layout, sem menus. Funciona sozinho: não precisa do WA-JS nem dos outros scripts.
+Pequenos ajustes de layout, cada um com seu interruptor em um menu de engrenagem (o botão da barra lateral). Funciona sozinho: não precisa do WA-JS nem dos outros scripts.
 
-- Recolhe a lista de conversas para a conversa aberta ocupar a largura toda: botão na barra lateral, uma alça na divisória ou `Alt+Shift+L`. O estado é lembrado.
+- Recolhe a lista de conversas para a conversa aberta ocupar a largura toda: uma alça na divisória ou `Alt+Shift+L`. O estado é lembrado.
 - Espiar ao passar o mouse: com a lista escondida, aponte para a borda e ela desliza sobre a conversa; escolher uma conversa a fecha de novo.
+- Botão opcional na barra lateral para recolher/mostrar (desligado por padrão).
 
 ## Atualização
 

@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         WhatsApp Web - Broadcast
 // @namespace    local.wa-broadcast
-// @version      0.6.0
+// @version      0.6.1
 // @description  Rail button: send one message (with or without media) to several contacts, paced and confirmed by you
 // @match        https://web.whatsapp.com/*
 // @noframes
@@ -23,7 +23,7 @@
 
 (() => {
   'use strict';
-  const VERSION = '0.6.0'; // keep in sync with @version
+  const VERSION = '0.6.1'; // keep in sync with @version
   const MAX_BATCH = 30; // hard cap on recipients per batch
   const MAX_ERRORS = 3; // stop the batch after this many failures in a row
   const MAX_FILE_MB = 64;
@@ -175,9 +175,9 @@
   #wbc-sinfo.on{display:block}
   #wbc-hist{margin:0 12px 6px;font-size:12px;color:var(--wbc-muted)}
   #wbc-hist summary{cursor:pointer}
-  #wbc-histbody{max-height:160px;overflow-y:auto;margin-top:4px}
+  #wbc-histbody{height:auto;max-height:120px;overflow-y:auto;overscroll-behavior:contain;margin-top:4px;border:1px solid var(--wbc-line);border-radius:8px;padding:4px 6px;scrollbar-width:thin}
   #wbc-histbody details{margin:2px 0}
-  #wbc-histbody .wbc-hn{padding-left:14px;font-size:11px}
+  #wbc-histbody .wbc-hn{padding-left:14px;font-size:11px;max-height:64px;overflow-y:auto}
   #wbc-rail.wbc-due #wbc-btn{color:#f5a623;animation:wbc-pulse 1s ease-in-out infinite}
   @keyframes wbc-pulse{50%{opacity:.35}}
   #wbc-actions{padding:4px 12px 8px;display:flex;gap:8px}

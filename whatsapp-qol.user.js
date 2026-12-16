@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         WhatsApp Web - Quality of Life
 // @namespace    local.wa-qol
-// @version      0.5.1
+// @version      0.5.2
 // @description  Small layout tweaks with an options menu to switch each one on or off. Now: collapse the chat list (edge handle, hover peek, Alt+Shift+L)
 // @match        https://web.whatsapp.com/*
 // @noframes
@@ -19,7 +19,7 @@
 
 (() => {
   'use strict';
-  const VERSION = '0.5.1'; // keep in sync with @version
+  const VERSION = '0.5.2'; // keep in sync with @version
   const ANIM_MS = 180;
   const PEEK_DELAY = 150; // hover on the edge this long before the list slides in
   const PEEK_LEAVE = 350; // after the mouse leaves, wait this long before the list slides out
@@ -228,7 +228,8 @@
       if (!hidden) setTimeout(() => { measure(); placeEdge(); }, ANIM_MS + 30);
     }
     syncRow();
-    markLines(hidden);
+    markLines();
+    setTimeout(markLines, ANIM_MS + 80);
 
     edgeI.innerHTML = `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="${hidden ? 'M9 5l7 7-7 7' : 'M15 5l-7 7 7 7'}"/></svg>`;
     edge.title = (hidden ? 'Show chat list' : 'Hide chat list') + ' (Alt+Shift+L)';
@@ -285,14 +286,16 @@
     }
     return out;
   }
-  function markLines(hidden) {
-    if (hidden) {
-      const found = findLines();
-      found.forEach((e) => e.setAttribute('data-wqol-line', 'on'));
-      lineEls = [...new Set([...lineEls.filter((e) => e.isConnected), ...found])];
-      lineEls.forEach((e) => e.setAttribute('data-wqol-line', 'off'));
-    } else lineEls.forEach((e) => e.setAttribute('data-wqol-line', 'on'));
+  // The divider lines are always hidden (collapsed or not). WhatsApp re-creates those layers on its own,
+  // so the scan is repeated (throttled) instead of only once when the list collapses.
+  let linesAt = 0;
+  function markLines() {
+    linesAt = Date.now();
+    const found = findLines();
+    lineEls = [...new Set([...lineEls.filter((e) => e.isConnected), ...found])];
+    lineEls.forEach((e) => e.setAttribute('data-wqol-line', 'off'));
   }
+  const markLinesSoon = () => { if (Date.now() - linesAt > 700) markLines(); };
 
   function placeEdge() {
     const show = !!col && opts.collapse && rail.isConnected;
@@ -381,6 +384,7 @@
       return;
     }
     if (!edge.isConnected) document.body.appendChild(edge);
+    markLinesSoon();
 
     // the options button lives at the bottom of the rail, above the Media icon (footer section)
     const flist = (document.querySelector('[data-testid="navbar-footer-section"]') || {}).firstElementChild;
@@ -412,6 +416,6 @@
   }
   const queueMount = () => { if (!mountQueued) { mountQueued = true; requestAnimationFrame(ensureMounted); } };
   new MutationObserver(queueMount).observe(document.body, { childList: true, subtree: true });
-  window.addEventListener('resize', () => { if (!isHidden()) measure(); else markLines(true); placeEdge(); if (peek) apply(); });
+  window.addEventListener('resize', () => { if (!isHidden()) measure(); markLines(); placeEdge(); if (peek) apply(); });
   apply();
 })();

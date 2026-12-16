@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         WhatsApp Web - Quality of Life
 // @namespace    local.wa-qol
-// @version      0.5.2
+// @version      0.5.4
 // @description  Small layout tweaks with an options menu to switch each one on or off. Now: collapse the chat list (edge handle, hover peek, Alt+Shift+L)
 // @match        https://web.whatsapp.com/*
 // @noframes
@@ -19,7 +19,7 @@
 
 (() => {
   'use strict';
-  const VERSION = '0.5.2'; // keep in sync with @version
+  const VERSION = '0.5.4'; // keep in sync with @version
   const ANIM_MS = 180;
   const PEEK_DELAY = 150; // hover on the edge this long before the list slides in
   const PEEK_LEAVE = 350; // after the mouse leaves, wait this long before the list slides out
@@ -266,8 +266,21 @@
   function findLines() {
     const out = [];
     if (!col || !col.parentElement) return out;
-    const L = geom.left, R = geom.left + listWidth();
-    const at = (v, x) => Math.abs(v - x) <= 3;
+    // WhatsApp positions these layers for its own list width (a share of the window), not for our fixed
+    // width, so the divider can sit well to the right of the list: accept any x from the list's left edge
+    // up to about half the window.
+    const L = geom.left, R = geom.left + Math.max(listWidth(), innerWidth * 0.5);
+    const inZone = (v) => v >= L - 3 && v <= R + 3;
+    const visibleBorder = (e) => {
+      const cs = getComputedStyle(e);
+      const vis = (w, st, c) => w !== '0px' && st !== 'none' && c !== 'transparent' && !/rgba\(.*,\s*0\)$/.test(c);
+      return vis(cs.borderLeftWidth, cs.borderLeftStyle, cs.borderLeftColor) || vis(cs.borderRightWidth, cs.borderRightStyle, cs.borderRightColor);
+    };
+    // the panes themselves (list, chat pane, empty-chat pane) can carry the divider as their own border
+    for (const sib of col.parentElement.children) {
+      if (sib.getBoundingClientRect().height < innerHeight * 0.5) continue;
+      if (visibleBorder(sib)) out.push(sib);
+    }
     for (const sib of col.parentElement.children) {
       if (sib === col || sib.querySelector('#main')) continue; // never scan the open chat
       const pos = getComputedStyle(sib).position;
@@ -281,7 +294,7 @@
         if (!bl && !br) continue;
         const r = e.getBoundingClientRect();
         if (r.height < innerHeight * 0.5) continue;
-        if ((bl && (at(r.left, L) || at(r.left, R))) || (br && (at(r.right, L) || at(r.right, R)))) out.push(e);
+        if ((bl && inZone(r.left)) || (br && inZone(r.right))) out.push(e);
       }
     }
     return out;

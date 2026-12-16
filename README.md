@@ -65,8 +65,9 @@ Small layout tweaks, each with its own switch in an options menu (the sliders ic
 
 Send one message (with or without a photo, video, audio or file) to several saved contacts, one by one with a random pause. A megaphone button sits under the Mark read button.
 
-- Pick up to 30 saved contacts, write the message, and confirm once. Nothing is ever sent without that confirmation.
-- `{nome}` becomes each person's first name; `{Oi|Olá|E aí}` picks one option at random, so the texts are not identical.
+- Pick up to 30 contacts (saved ones first, then unsaved numbers from your chats, marked "unsaved"), write the message, and confirm once. Nothing is ever sent without that confirmation.
+- `{name}` becomes each person's first name; `{Hi|Hello|Hey}` picks one option at random, so the texts are not identical.
+- Save recipient lists and message templates, and reuse them.
 - Optional media (attach or paste an image); the text becomes the caption.
 - "Test to myself" sends the exact message to your own chat first.
 - Pause between messages (default 10-30 s), a daily cap (default 60), Pause/Stop, a log, and an automatic stop after 3 failures in a row.

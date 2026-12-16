@@ -65,8 +65,9 @@ Pequenos ajustes de layout, cada um com seu interruptor em um menu de opções (
 
 Envia uma mensagem (com ou sem foto, vídeo, áudio ou arquivo) para vários contatos salvos, um por vez e com pausa aleatória. O botão de megafone fica abaixo do botão do Mark read.
 
-- Escolha até 30 contatos salvos, escreva a mensagem e confirme uma vez. Nada é enviado sem essa confirmação.
-- `{nome}` vira o primeiro nome de cada pessoa; `{Oi|Olá|E aí}` escolhe uma opção ao acaso, para os textos não ficarem idênticos.
+- Escolha até 30 contatos (os salvos primeiro, depois números não salvos das suas conversas, marcados "unsaved"), escreva a mensagem e confirme uma vez. Nada é enviado sem essa confirmação.
+- `{name}` vira o primeiro nome de cada pessoa; `{Hi|Hello|Hey}` escolhe uma opção ao acaso, para os textos não ficarem idênticos.
+- Salve listas de destinatários e modelos de mensagem para reutilizar.
 - Mídia opcional (anexe ou cole uma imagem); o texto vira a legenda.
 - "Test to myself" envia a mensagem exata para o seu próprio chat antes.
 - Pausa entre mensagens (padrão 10-30 s), limite diário (padrão 60), Pausar/Parar, um registro e parada automática após 3 falhas seguidas.

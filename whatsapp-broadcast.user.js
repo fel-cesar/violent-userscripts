@@ -1,8 +1,8 @@
 // ==UserScript==
 // @name         WhatsApp Web - Broadcast
 // @namespace    local.wa-broadcast
-// @version      0.1.0
-// @description  Rail button: send one message (with or without media) to several saved contacts, paced and confirmed by you
+// @version      0.2.0
+// @description  Rail button: send one message (with or without media) to several contacts, paced and confirmed by you
 // @match        https://web.whatsapp.com/*
 // @noframes
 // @homepageURL  https://github.com/fel-cesar/violent-userscripts
@@ -15,13 +15,15 @@
 // Needs WA-JS (window.WPP). It is loaded by the "WhatsApp Web - Unread DMs" script from this repo,
 // so keep that script installed.
 //
+// Contacts: saved ones plus unsaved numbers WhatsApp already knows. Saved lists and templates are kept locally.
+//
 // Heads-up: WhatsApp's terms forbid bulk and automated messaging, and accounts get banned for it.
 // This script is built to stay on the careful side: saved contacts only, small batches, a random
 // pause between messages, a daily cap, and YOU confirm every batch. It never sends on its own.
 
 (() => {
   'use strict';
-  const VERSION = '0.1.0'; // keep in sync with @version
+  const VERSION = '0.2.0'; // keep in sync with @version
   const MAX_BATCH = 30; // hard cap on recipients per batch
   const MAX_ERRORS = 3; // stop the batch after this many failures in a row
   const MAX_FILE_MB = 64;
@@ -29,7 +31,7 @@
   // ---------------------------------------------------------------- settings
   const KEY = 'wbc-opts';
   const opts = Object.assign(
-    { text: '', delayMin: 10, delayMax: 30, dailyCap: 60, sent: { day: '', n: 0 } },
+    { text: '', templates: [], lists: [], delayMin: 10, delayMax: 30, dailyCap: 60, sent: { day: '', n: 0 } },
     (() => { try { return JSON.parse(localStorage.getItem(KEY)) || {}; } catch (_) { return {}; } })()
   );
   const today = () => new Date().toLocaleDateString('sv'); // YYYY-MM-DD, local time
@@ -64,6 +66,9 @@
   .wbc-row:hover{background:var(--wbc-hover)}
   .wbc-name{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   .wbc-num{font-size:11px;color:var(--wbc-muted)}
+  .wbc-tag{font-size:10px;padding:1px 5px;border-radius:6px;background:var(--wbc-hover);color:var(--wbc-muted)}
+  .wbc-bank{margin:0 12px 6px;display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+  .wbc-bank select,.wbc-bank input{background:var(--wbc-input);color:inherit;border:0;border-radius:6px;padding:4px 6px;font:12px system-ui;min-width:0;flex:1}
   .wbc-empty{padding:12px;color:var(--wbc-muted);text-align:center;font-size:12px}
   .wbc-hint{padding:0 12px 6px;font-size:11px;color:var(--wbc-muted)}
   #wbc-filerow{padding:0 12px 6px;display:flex;align-items:center;gap:8px;font-size:12px}
@@ -107,13 +112,15 @@
   panel.innerHTML = `
     <div id="wbc-head"><span>Broadcast</span><span class="wbc-ver">v${VERSION}</span></div>
     <div id="wbc-body">
-      <div class="wbc-note">Saved contacts only. Pauses between messages. You confirm every batch.</div>
+      <div class="wbc-note">Pauses between messages. You confirm every batch. Unsaved numbers are marked.</div>
       <div class="wbc-sec"><span>Recipients <b id="wbc-seln"></b></span><span><button class="wbc-link" id="wbc-all" type="button">Select shown</button><button class="wbc-link" id="wbc-none" type="button">Clear</button></span></div>
-      <input class="wbc-in" id="wbc-search" placeholder="Search saved contacts..." autocomplete="off">
+      <input class="wbc-in" id="wbc-search" placeholder="Search name or number..." autocomplete="off">
+      <div class="wbc-bank"><select id="wbc-lsel"><option value="">Saved lists...</option></select><input id="wbc-lname" placeholder="List name"><button class="wbc-link" id="wbc-lsave" type="button">Save</button><button class="wbc-link" id="wbc-ldel" type="button">Delete</button></div>
       <div id="wbc-list"></div>
       <div class="wbc-sec"><span>Message</span></div>
+      <div class="wbc-bank"><select id="wbc-tsel"><option value="">Templates...</option></select><input id="wbc-tname" placeholder="Template name"><button class="wbc-link" id="wbc-tsave" type="button">Save</button><button class="wbc-link" id="wbc-tdel" type="button">Delete</button></div>
       <textarea id="wbc-text" placeholder="Write your message..."></textarea>
-      <div class="wbc-hint">{nome} = first name &middot; {Oi|Ol&aacute;|E a&iacute;} = one picked at random</div>
+      <div class="wbc-hint">{name} = first name &middot; {Hi|Hello|Hey} = one picked at random</div>
       <div id="wbc-filerow"><button class="wbc-btn2" id="wbc-attach" type="button">Attach media</button><span id="wbc-filechip"></span><button class="wbc-link" id="wbc-unattach" type="button" style="display:none">Remove</button><input id="wbc-file" type="file" style="display:none"></div>
       <div id="wbc-prev"></div>
       <details id="wbc-limits"><summary id="wbc-limsum"></summary>
@@ -135,10 +142,12 @@
     test: $('wbc-test'), go: $('wbc-go'), confirm: $('wbc-confirm'), ctext: $('wbc-ctext'), yes: $('wbc-yes'), no: $('wbc-no'),
     run: $('wbc-run'), rtext: $('wbc-rtext'), bar: panel.querySelector('#wbc-bar i'), pause: $('wbc-pause'), stop: $('wbc-stop'),
     status: $('wbc-status'), log: $('wbc-log'),
+    lsel: $('wbc-lsel'), lname: $('wbc-lname'), lsave: $('wbc-lsave'), ldel: $('wbc-ldel'),
+    tsel: $('wbc-tsel'), tname: $('wbc-tname'), tsave: $('wbc-tsave'), tdel: $('wbc-tdel'),
   };
 
   // ------------------------------------------------------------------- state
-  let contacts = []; // [{id, name, number}]
+  let contacts = []; // [{id, name, number, saved}]
   let contactsAt = 0;
   const sel = new Map(); // id -> contact
   let file = null;
@@ -151,10 +160,10 @@
   // {a|b|c} -> one at random; {nome} / {name} -> first name of the recipient
   function render(tpl, c) {
     const first = ((c && c.name) || '').trim().split(/\s+/)[0] || '';
-    return String(tpl)
-      .replace(/\{([^{}]*\|[^{}]*)\}/g, (_, g) => { const o = g.split('|'); return o[Math.floor(Math.random() * o.length)]; })
-      .replace(/\{(nome|name)\}/gi, first)
-      .trim();
+    let out = String(tpl).replace(/\{([^{}]*\|[^{}]*)\}/g, (_, g) => { const o = g.split('|'); return o[Math.floor(Math.random() * o.length)]; });
+    // {name} (and the older {nome}); with no known name it disappears together with its separator
+    out = first ? out.replace(/\{(nome|name)\}/gi, first) : out.replace(/[,\s]*\{(nome|name)\}/gi, '');
+    return out.trim();
   }
 
   // ------------------------------------------------------------------ contacts
@@ -163,13 +172,24 @@
     if (!w) return false;
     if (!force && contacts.length && Date.now() - contactsAt < 60000) return true;
     let list = [];
-    try { list = await w.contact.list({ onlyMyContacts: true }); } catch (_) { try { list = await w.contact.list(); } catch (__) {} }
-    const seen = new Set();
-    contacts = (list || [])
-      .filter((c) => c && c.isMyContact && !c.isMe && c.id && c.id.server === 'c.us' && c.name)
-      .map((c) => ({ id: c.id._serialized, name: String(c.name), number: c.id.user }))
-      .filter((c) => (seen.has(c.id) ? false : seen.add(c.id)))
-      .sort((a, b) => a.name.localeCompare(b.name, undefined, { sensitivity: 'base' }));
+    try { list = await w.contact.list(); } catch (_) {}
+    const map = new Map();
+    for (const c of list || []) {
+      if (!c || !c.id || c.id.server !== 'c.us' || c.isMe) continue;
+      const id = c.id._serialized;
+      const saved = !!c.isMyContact && !!c.name && c.name !== c.id.user;
+      const nick = c.name && c.name !== c.id.user ? String(c.name) : c.pushname ? String(c.pushname) : '';
+      const prev = map.get(id);
+      if (!prev || (saved && !prev.saved)) map.set(id, { id, name: saved ? String(c.name) : nick, number: c.id.user, saved });
+    }
+    try {
+      const me = (w.conn.getMyUserId() || {})._serialized;
+      for (const ch of (await w.chat.list({ onlyUsers: true })) || []) {
+        const id = ch.id && ch.id._serialized;
+        if (id && ch.id.server === 'c.us' && !map.has(id) && id !== me) map.set(id, { id, name: '', number: ch.id.user, saved: false });
+      }
+    } catch (_) {}
+    contacts = [...map.values()].sort((a, b) => (a.saved === b.saved ? (a.name || a.number).localeCompare(b.name || b.number, undefined, { sensitivity: 'base', numeric: true }) : a.saved ? -1 : 1));
     contactsAt = Date.now();
     return true;
   }
@@ -181,11 +201,11 @@
     const w = W();
     if (!w) { el.list.innerHTML = '<div class="wbc-empty">Waiting for WA-JS (needs the Unread DMs script)...</div>'; return; }
     if (!contacts.length) { el.list.innerHTML = '<div class="wbc-empty">Loading contacts...</div>'; return; }
-    const shown = contacts.filter((c) => !q || c.name.toLowerCase().includes(q) || c.number.includes(q.replace(/\D/g, '') || '\u0000'));
+    const shown = contacts.filter((c) => !q || (c.name || '').toLowerCase().includes(q) || c.number.includes(q.replace(/\D/g, '') || '\u0000'));
     el.list.textContent = '';
-    if (!shown.length) { el.list.innerHTML = '<div class="wbc-empty">No saved contact matches.</div>'; return; }
+    if (!shown.length) { el.list.innerHTML = '<div class="wbc-empty">No contact matches.</div>'; return; }
     const frag = document.createDocumentFragment();
-    for (const c of shown.slice(0, 150)) {
+    for (const c of shown.slice(0, 200)) {
       const row = document.createElement('label');
       row.className = 'wbc-row';
       const cb = document.createElement('input');
@@ -200,14 +220,15 @@
       });
       const nm = document.createElement('span');
       nm.className = 'wbc-name';
-      nm.textContent = c.name;
+      nm.textContent = c.saved ? c.name : (c.name ? '~' + c.name : fmtNum(c.number));
       const num = document.createElement('span');
       num.className = 'wbc-num';
-      num.textContent = fmtNum(c.number);
+      num.textContent = c.saved || c.name ? fmtNum(c.number) : '';
       row.append(cb, nm, num);
+      if (!c.saved) { const tg = document.createElement('span'); tg.className = 'wbc-tag'; tg.textContent = 'unsaved'; row.append(tg); }
       frag.appendChild(row);
     }
-    if (shown.length > 150) { const m = document.createElement('div'); m.className = 'wbc-empty'; m.textContent = `${shown.length - 150} more: refine the search`; frag.appendChild(m); }
+    if (shown.length > 200) { const m = document.createElement('div'); m.className = 'wbc-empty'; m.textContent = `${shown.length - 200} more: refine the search`; frag.appendChild(m); }
     el.list.appendChild(frag);
   }
 
@@ -266,7 +287,7 @@
   el.search.addEventListener('input', renderList);
   el.all.addEventListener('click', () => {
     const q = el.search.value.trim().toLowerCase();
-    const shown = contacts.filter((c) => !q || c.name.toLowerCase().includes(q) || c.number.includes(q.replace(/\D/g, '') || '\u0000'));
+    const shown = contacts.filter((c) => !q || (c.name || '').toLowerCase().includes(q) || c.number.includes(q.replace(/\D/g, '') || '\u0000'));
     for (const c of shown) { if (sel.size >= MAX_BATCH) { say(`At most ${MAX_BATCH} recipients per batch.`); break; } sel.set(c.id, c); }
     renderList(); update();
   });
@@ -280,6 +301,45 @@
     saveOpts(); update();
   });
   bindNum(el.dmin, 'delayMin', 5, 300); bindNum(el.dmax, 'delayMax', 5, 300); bindNum(el.cap, 'dailyCap', 1, 300);
+
+  // ------------------------------------------------------ saved lists/templates
+  function fillBank(sel2, items, ph) {
+    sel2.textContent = '';
+    const o0 = document.createElement('option'); o0.value = ''; o0.textContent = ph; sel2.appendChild(o0);
+    items.forEach((it, i) => { const o = document.createElement('option'); o.value = String(i); o.textContent = it.name; sel2.appendChild(o); });
+  }
+  function refreshBanks() { fillBank(el.lsel, opts.lists, 'Saved lists...'); fillBank(el.tsel, opts.templates, 'Templates...'); }
+  const upsert = (arr, item) => { const i = arr.findIndex((x) => x.name.toLowerCase() === item.name.toLowerCase()); if (i >= 0) arr[i] = item; else arr.push(item); };
+  el.tsave.addEventListener('click', () => {
+    const name = el.tname.value.trim() || (el.tsel.value !== '' ? el.tsel.selectedOptions[0].textContent : '');
+    if (!name || !el.text.value.trim()) { say('Write a message and a template name first.'); return; }
+    upsert(opts.templates, { name: name.slice(0, 40), text: el.text.value }); saveOpts(); refreshBanks(); el.tname.value = ''; say('Template saved.');
+  });
+  el.tsel.addEventListener('change', () => {
+    const t = opts.templates[+el.tsel.value];
+    if (t) { el.text.value = t.text; opts.text = t.text; saveOpts(); update(); }
+  });
+  el.tdel.addEventListener('click', () => {
+    if (el.tsel.value === '') return;
+    opts.templates.splice(+el.tsel.value, 1); saveOpts(); refreshBanks(); say('Template deleted.');
+  });
+  el.lsave.addEventListener('click', () => {
+    const name = el.lname.value.trim() || (el.lsel.value !== '' ? el.lsel.selectedOptions[0].textContent : '');
+    if (!name || !sel.size) { say('Select recipients and give the list a name first.'); return; }
+    upsert(opts.lists, { name: name.slice(0, 40), items: [...sel.values()].map((c) => ({ id: c.id, name: c.name, number: c.number, saved: c.saved })) });
+    saveOpts(); refreshBanks(); el.lname.value = ''; say('List saved.');
+  });
+  el.lsel.addEventListener('change', () => {
+    const l = opts.lists[+el.lsel.value];
+    if (!l) return;
+    sel.clear();
+    for (const it of l.items.slice(0, MAX_BATCH)) sel.set(it.id, contacts.find((c) => c.id === it.id) || it);
+    renderList(); update(); say(`Loaded "${l.name}": ${sel.size} recipient(s).`);
+  });
+  el.ldel.addEventListener('click', () => {
+    if (el.lsel.value === '') return;
+    opts.lists.splice(+el.lsel.value, 1); saveOpts(); refreshBanks(); say('List deleted.');
+  });
 
   // ------------------------------------------------------------------ sending
   function fileType(f) {
@@ -327,7 +387,7 @@
     const n = sel.size;
     if (!n || run.active) return;
     if (n > sentLeft()) { say(`That would pass your daily cap (${opts.sent.n}/${opts.dailyCap} sent today). Send fewer or raise the cap in Limits.`); return; }
-    el.ctext.textContent = `Send ${file ? 'this media' + (el.text.value.trim() ? ' with your text' : '') : 'this message'} to ${n} saved contact${n > 1 ? 's' : ''}? ` +
+    el.ctext.textContent = `Send ${file ? 'this media' + (el.text.value.trim() ? ' with your text' : '') : 'this message'} to ${n} contact${n > 1 ? 's' : ''}? ` +
       `One every ${opts.delayMin}-${opts.delayMax} s, about ${eta(n)} min in total. Keep this tab open.`;
     el.confirm.classList.add('on');
     el.go.disabled = true;
@@ -413,7 +473,7 @@
       placePanel();
       el.text.value = el.text.value || opts.text || '';
       el.dmin.value = opts.delayMin; el.dmax.value = opts.delayMax; el.cap.value = opts.dailyCap;
-      renderList(); update();
+      refreshBanks(); renderList(); update();
     }
     panel.classList.toggle('open', open);
     btn.classList.toggle('active', open);

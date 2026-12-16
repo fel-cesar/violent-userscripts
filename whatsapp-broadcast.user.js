@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         WhatsApp Web - Broadcast
 // @namespace    local.wa-broadcast
-// @version      0.2.1
+// @version      0.2.2
 // @description  Rail button: send one message (with or without media) to several contacts, paced and confirmed by you
 // @match        https://web.whatsapp.com/*
 // @noframes
@@ -23,7 +23,7 @@
 
 (() => {
   'use strict';
-  const VERSION = '0.2.1'; // keep in sync with @version
+  const VERSION = '0.2.2'; // keep in sync with @version
   const MAX_BATCH = 30; // hard cap on recipients per batch
   const MAX_ERRORS = 3; // stop the batch after this many failures in a row
   const MAX_FILE_MB = 64;
@@ -61,7 +61,7 @@
   .wbc-in,#wbc-text{margin:0 12px 6px;padding:7px 10px;border:0;border-radius:8px;background:var(--wbc-input);color:inherit;font:14px system-ui;outline:none;width:calc(100% - 24px);box-sizing:border-box}
   #wbc-text{resize:vertical;min-height:84px}
   .wbc-in::placeholder,#wbc-text::placeholder{color:var(--wbc-muted)}
-  #wbc-list{max-height:170px;overflow-y:auto;border-top:1px solid var(--wbc-line);border-bottom:1px solid var(--wbc-line)}
+  #wbc-list{max-height:240px;overflow-y:auto;border-top:1px solid var(--wbc-line);border-bottom:1px solid var(--wbc-line)}
   .wbc-row{display:flex;align-items:center;gap:8px;padding:5px 12px;cursor:pointer}
   .wbc-row:hover{background:var(--wbc-hover)}
   .wbc-name{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -207,7 +207,7 @@
     el.list.textContent = '';
     if (!shown.length) { el.list.innerHTML = '<div class="wbc-empty">No contact matches.</div>'; return; }
     const frag = document.createDocumentFragment();
-    for (const c of shown.slice(0, 200)) {
+    for (const c of shown) {
       const row = document.createElement('label');
       row.className = 'wbc-row';
       const cb = document.createElement('input');
@@ -230,7 +230,6 @@
       if (!c.saved) { const tg = document.createElement('span'); tg.className = 'wbc-tag'; tg.textContent = 'unsaved'; row.append(tg); }
       frag.appendChild(row);
     }
-    if (shown.length > 200) { const m = document.createElement('div'); m.className = 'wbc-empty'; m.textContent = `${shown.length - 200} more: refine the search`; frag.appendChild(m); }
     el.list.appendChild(frag);
   }
 

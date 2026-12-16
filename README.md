@@ -67,6 +67,7 @@ Send one message (with or without a photo, video, audio or file) to several save
 
 - Pick up to 30 contacts (saved ones first, then unsaved numbers from your chats, marked "unsaved"), write the message, and confirm once. Nothing is ever sent without that confirmation.
 - `{name}` becomes each person's first name; `{Hi|Hello|Hey}` picks one option at random, so the texts are not identical.
+- The panel speaks English or Portuguese: it follows your browser language on first use, and the PT/EN button in its header switches (and remembers).
 - Save recipient lists and message templates, and reuse them.
 - Optional media (attach or paste an image); the text becomes the caption.
 - "Test to myself" sends the exact message to your own chat first.

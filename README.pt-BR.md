@@ -67,6 +67,7 @@ Envia uma mensagem (com ou sem foto, vídeo, áudio ou arquivo) para vários con
 
 - Escolha até 30 contatos (os salvos primeiro, depois números não salvos das suas conversas, marcados "unsaved"), escreva a mensagem e confirme uma vez. Nada é enviado sem essa confirmação.
 - `{name}` vira o primeiro nome de cada pessoa; `{Hi|Hello|Hey}` escolhe uma opção ao acaso, para os textos não ficarem idênticos.
+- O painel fala português ou inglês: segue o idioma do navegador no primeiro uso, e o botão PT/EN no cabeçalho alterna (e lembra).
 - Salve listas de destinatários e modelos de mensagem para reutilizar.
 - Mídia opcional (anexe ou cole uma imagem); o texto vira a legenda.
 - "Test to myself" envia a mensagem exata para o seu próprio chat antes.

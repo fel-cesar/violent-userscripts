@@ -59,6 +59,20 @@ Pequenos ajustes de layout, cada um com seu interruptor em um menu de opções (
 - Largura fixa da lista (padrão 380px, ajustável no menu) em vez de 40% da janela, já que uma lista mais larga não serve para nada.
 - Janela estreita: remove a largura mínima do WhatsApp (cerca de 750px), para que um painel lateral ou janela pequena não corte a conversa.
 
+### WhatsApp Web - Broadcast (envio para vários contatos)
+
+[![Install with Violentmonkey](https://img.shields.io/badge/Broadcast-Install%20with%20Violentmonkey-00a884?style=for-the-badge)](https://raw.githubusercontent.com/fel-cesar/violent-userscripts/main/whatsapp-broadcast.user.js)
+
+Envia uma mensagem (com ou sem foto, vídeo, áudio ou arquivo) para vários contatos salvos, um por vez e com pausa aleatória. O botão de megafone fica abaixo do botão do Mark read.
+
+- Escolha até 30 contatos salvos, escreva a mensagem e confirme uma vez. Nada é enviado sem essa confirmação.
+- `{nome}` vira o primeiro nome de cada pessoa; `{Oi|Olá|E aí}` escolhe uma opção ao acaso, para os textos não ficarem idênticos.
+- Mídia opcional (anexe ou cole uma imagem); o texto vira a legenda.
+- "Test to myself" envia a mensagem exata para o seu próprio chat antes.
+- Pausa entre mensagens (padrão 10-30 s), limite diário (padrão 60), Pausar/Parar, um registro e parada automática após 3 falhas seguidas.
+- **Precisa do script Unread DMs instalado**, pois é ele que carrega o WA-JS.
+- Os termos do WhatsApp proíbem envio em massa e automatizado, e contas podem ser banidas. Use com pessoas que esperam receber mensagem sua, em lotes pequenos, por sua conta e risco.
+
 ## Atualização
 
 Cada script tem `@updateURL` / `@downloadURL` apontando para este repositório, então o Violentmonkey o atualiza sozinho (por padrão, cerca de uma vez por dia),

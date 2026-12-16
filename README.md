@@ -59,6 +59,20 @@ Small layout tweaks, each with its own switch in an options menu (the sliders ic
 - Fixed list width (default 380px, adjustable in the menu) instead of 40% of the window, since a wider list is of no use.
 - Narrow window: lifts WhatsApp's minimum width (about 750px) so a side panel or small window no longer clips the chat.
 
+### WhatsApp Web - Broadcast
+
+[![Install with Violentmonkey](https://img.shields.io/badge/Broadcast-Install%20with%20Violentmonkey-00a884?style=for-the-badge)](https://raw.githubusercontent.com/fel-cesar/violent-userscripts/main/whatsapp-broadcast.user.js)
+
+Send one message (with or without a photo, video, audio or file) to several saved contacts, one by one with a random pause. A megaphone button sits under the Mark read button.
+
+- Pick up to 30 saved contacts, write the message, and confirm once. Nothing is ever sent without that confirmation.
+- `{nome}` becomes each person's first name; `{Oi|Olá|E aí}` picks one option at random, so the texts are not identical.
+- Optional media (attach or paste an image); the text becomes the caption.
+- "Test to myself" sends the exact message to your own chat first.
+- Pause between messages (default 10-30 s), a daily cap (default 60), Pause/Stop, a log, and an automatic stop after 3 failures in a row.
+- **Needs the Unread DMs script installed**, because that one loads WA-JS.
+- WhatsApp's terms forbid bulk and automated messaging and accounts can be banned for it. Use it for people who expect to hear from you, in small batches, at your own risk.
+
 ## Updating
 
 Each script has `@updateURL` / `@downloadURL` pointing at this repo, so Violentmonkey updates it on its own schedule (about once a day by default),

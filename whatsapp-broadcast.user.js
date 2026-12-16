@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         WhatsApp Web - Broadcast
 // @namespace    local.wa-broadcast
-// @version      0.4.0
+// @version      0.4.1
 // @description  Rail button: send one message (with or without media) to several contacts, paced and confirmed by you
 // @match        https://web.whatsapp.com/*
 // @noframes
@@ -23,7 +23,7 @@
 
 (() => {
   'use strict';
-  const VERSION = '0.4.0'; // keep in sync with @version
+  const VERSION = '0.4.1'; // keep in sync with @version
   const MAX_BATCH = 30; // hard cap on recipients per batch
   const MAX_ERRORS = 3; // stop the batch after this many failures in a row
   const MAX_FILE_MB = 64;
@@ -113,15 +113,19 @@
   #wbc-panel.open{display:flex}
   #wbc-head{padding:10px 12px 4px;font-weight:600;display:flex;align-items:baseline;justify-content:space-between}
   .wbc-ver{font:400 11px system-ui;color:var(--wbc-muted)}
-  #wbc-body{overflow-y:auto;flex:1;min-height:0}
+  #wbc-body{overflow-y:auto;flex:1;min-height:0;display:flex;flex-direction:column}
+  #wbc-body>*{flex:0 0 auto}
+  .wbc-secbody{display:flex;flex-direction:column}
+  #wbc-brec{flex:2 1 auto;min-height:200px}
+  #wbc-bmsg{flex:1 1 auto}
   .wbc-note{padding:0 12px 6px;font-size:11px;color:var(--wbc-muted)}
   .wbc-sec{padding:8px 12px 4px;font-size:11px;text-transform:uppercase;letter-spacing:.04em;color:var(--wbc-muted);display:flex;justify-content:space-between;align-items:center}
   .wbc-sec b{color:inherit;font-weight:600;text-transform:none;letter-spacing:0}
   .wbc-link{border:0;background:transparent;color:#00a884;cursor:pointer;font:12px system-ui;padding:0 0 0 8px}
   .wbc-in,#wbc-text{margin:0 12px 6px;padding:7px 10px;border:0;border-radius:8px;background:var(--wbc-input);color:inherit;font:14px system-ui;outline:none;width:calc(100% - 24px);box-sizing:border-box}
-  #wbc-text{resize:vertical;min-height:84px}
+  #wbc-text{resize:none;flex:1 1 84px;min-height:84px}
   .wbc-in::placeholder,#wbc-text::placeholder{color:var(--wbc-muted)}
-  #wbc-list{height:var(--wbc-lh,240px);overflow-y:auto;border-top:1px solid var(--wbc-line);border-bottom:1px solid var(--wbc-line)}
+  #wbc-list{flex:1 1 120px;min-height:100px;overflow-y:auto;border-top:1px solid var(--wbc-line);border-bottom:1px solid var(--wbc-line)}
   .wbc-row{display:flex;align-items:center;gap:8px;padding:5px 12px;cursor:pointer}
   .wbc-row:hover{background:var(--wbc-hover)}
   .wbc-name{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -130,7 +134,9 @@
   .wbc-bank{margin:0 12px 6px;display:flex;gap:6px;align-items:center;flex-wrap:wrap}
   .wbc-bank select,.wbc-bank input{background:var(--wbc-input);color:inherit;border:0;border-radius:6px;padding:4px 6px;font:12px system-ui;min-width:0;flex:1}
   .wbc-fold{cursor:pointer;user-select:none}
-  .wbc-fold i{display:inline-block;width:10px;font-style:normal;transition:transform .15s}
+  .wbc-fold{display:inline-flex;align-items:center;gap:4px}
+  .wbc-fold i{display:inline-flex;align-items:center;justify-content:center;width:20px;height:20px;transform-origin:50% 50%;transition:transform .15s}
+  .wbc-fold svg{width:18px;height:18px;display:block}
   .wbc-sec[data-closed='1'] .wbc-fold i{transform:rotate(-90deg)}
   .wbc-secbody[data-closed='1']{display:none}
   .wbc-empty{padding:12px;color:var(--wbc-muted);text-align:center;font-size:12px}
@@ -177,13 +183,13 @@
     <div id="wbc-head"><span>Broadcast</span><span class="wbc-ver"><button class="wbc-link" id="wbc-lang" type="button" title="PT / EN"></button> v${VERSION}</span></div>
     <div id="wbc-body">
       <div class="wbc-note" data-t="note"></div>
-      <div class="wbc-sec" id="wbc-hrec"><span class="wbc-fold" data-fold="rec"><i>▾</i> <span data-t="recipients"></span> <b id="wbc-seln"></b></span><span><button class="wbc-link" id="wbc-all" type="button" data-t="selAll"></button><button class="wbc-link" id="wbc-none" type="button" data-t="clear"></button></span></div>
+      <div class="wbc-sec" id="wbc-hrec"><span class="wbc-fold" data-fold="rec"><i><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg></i><span data-t="recipients"></span> <b id="wbc-seln"></b></span><span><button class="wbc-link" id="wbc-all" type="button" data-t="selAll"></button><button class="wbc-link" id="wbc-none" type="button" data-t="clear"></button></span></div>
       <div class="wbc-secbody" id="wbc-brec">
       <input class="wbc-in" id="wbc-search" data-p="search" autocomplete="off">
       <div class="wbc-bank"><select id="wbc-lsel"><option value=""></option></select><input id="wbc-lname" data-p="listName"><button class="wbc-link" id="wbc-lsave" type="button" data-t="save"></button><button class="wbc-link" id="wbc-ldel" type="button" data-t="del"></button></div>
       <div id="wbc-list"></div>
       </div>
-      <div class="wbc-sec" id="wbc-hmsg"><span class="wbc-fold" data-fold="msg"><i>▾</i> <span data-t="message"></span></span></div>
+      <div class="wbc-sec" id="wbc-hmsg"><span class="wbc-fold" data-fold="msg"><i><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg></i><span data-t="message"></span></span></div>
       <div class="wbc-secbody" id="wbc-bmsg">
       <div class="wbc-bank"><select id="wbc-tsel"><option value=""></option></select><input id="wbc-tname" data-p="tplName"><button class="wbc-link" id="wbc-tsave" type="button" data-t="save"></button><button class="wbc-link" id="wbc-tdel" type="button" data-t="del"></button></div>
       <textarea id="wbc-text" data-p="msgPh"></textarea>
@@ -533,10 +539,8 @@
   });
   // resizable panel: remember the size, and give the contact list the extra height
   let sizeT = 0;
-  function fitList() { panel.style.setProperty('--wbc-lh', Math.max(120, Math.round(panel.offsetHeight * 0.3)) + 'px'); }
   if (window.ResizeObserver) new ResizeObserver(() => {
     if (!isOpen()) return;
-    fitList();
     clearTimeout(sizeT);
     sizeT = setTimeout(() => { if (panel.offsetWidth > 0) { opts.size = { w: panel.offsetWidth, h: panel.offsetHeight }; saveOpts(); } }, 400);
   }).observe(panel);
@@ -562,7 +566,6 @@
     panel.style.right = 'auto'; panel.style.bottom = 'auto';
     panel.style.top = Math.max(8, Math.min(r.top, innerHeight - h - 8)) + 'px';
     panel.style.left = (rail.classList.contains('wbc-float') ? Math.max(8, innerWidth - w - 16) : Math.min(r.right + 12, Math.max(8, innerWidth - w - 8))) + 'px';
-    panel.style.setProperty('--wbc-lh', Math.max(120, Math.round(h * 0.3)) + 'px');
   }
   async function setOpen(open) {
     if (open && !rail.isConnected) return; // still on the splash screen

@@ -68,6 +68,9 @@ Send one message (with or without a photo, video, audio or file) to several save
 - Pick up to 30 contacts (saved ones first, then unsaved numbers from your chats, marked "unsaved"), write the message, and confirm once. Nothing is ever sent without that confirmation.
 - `{name}` becomes each person's first name; `{Hi|Hello|Hey}` picks one option at random, so the texts are not identical.
 - The panel speaks English or Portuguese: it follows your browser language on first use, and the PT/EN button in its header switches (and remembers).
+- More variables: `{full name}`, `{number}`, `{date}`, `{weekday}` (Portuguese aliases `{nome completo}`, `{numero}`, `{data}`, `{dia}` also work).
+- History of batches (who got what and when). Anyone who already got a batch in the last N days (default 7, set in Limits) is flagged and skipped by default, so nobody gets the same message twice.
+- Schedule a batch for a time up to 7 days ahead. It never starts by itself: at that time the panel opens and asks you to confirm. The tab must stay open.
 - Drag the panel by its header; it returns to its place when you reopen it.
 - The panel can be resized (the size is remembered) and the Recipients and Message sections fold.
 - Save recipient lists and message templates, and reuse them.

@@ -68,6 +68,9 @@ Envia uma mensagem (com ou sem foto, vídeo, áudio ou arquivo) para vários con
 - Escolha até 30 contatos (os salvos primeiro, depois números não salvos das suas conversas, marcados "unsaved"), escreva a mensagem e confirme uma vez. Nada é enviado sem essa confirmação.
 - `{name}` vira o primeiro nome de cada pessoa; `{Hi|Hello|Hey}` escolhe uma opção ao acaso, para os textos não ficarem idênticos.
 - O painel fala português ou inglês: segue o idioma do navegador no primeiro uso, e o botão PT/EN no cabeçalho alterna (e lembra).
+- Mais variáveis: `{full name}`/`{nome completo}`, `{number}`/`{numero}`, `{date}`/`{data}`, `{weekday}`/`{dia}`.
+- Histórico de lotes (quem recebeu o quê e quando). Quem já recebeu um lote nos últimos N dias (padrão 7, ajustável em Limits) é sinalizado e pulado por padrão, para ninguém receber a mesma mensagem duas vezes.
+- Agende um lote para até 7 dias à frente. Ele nunca começa sozinho: na hora marcada o painel abre e pede sua confirmação. A aba precisa continuar aberta.
 - Arraste o painel pelo cabeçalho; ele volta ao lugar original ao reabrir.
 - O painel pode ser redimensionado (o tamanho fica salvo) e as seções Destinatários e Mensagem podem ser recolhidas.
 - Salve listas de destinatários e modelos de mensagem para reutilizar.

@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         WhatsApp Web - Broadcast
 // @namespace    local.wa-broadcast
-// @version      0.5.0
+// @version      0.6.0
 // @description  Rail button: send one message (with or without media) to several contacts, paced and confirmed by you
 // @match        https://web.whatsapp.com/*
 // @noframes
@@ -23,7 +23,7 @@
 
 (() => {
   'use strict';
-  const VERSION = '0.5.0'; // keep in sync with @version
+  const VERSION = '0.6.0'; // keep in sync with @version
   const MAX_BATCH = 30; // hard cap on recipients per batch
   const MAX_ERRORS = 3; // stop the batch after this many failures in a row
   const MAX_FILE_MB = 64;
@@ -31,7 +31,7 @@
   // ---------------------------------------------------------------- settings
   const KEY = 'wbc-opts';
   const opts = Object.assign(
-    { lang: '', fold: {}, size: null, text: '', templates: [], lists: [], delayMin: 10, delayMax: 30, dailyCap: 60, sent: { day: '', n: 0 } },
+    { lang: '', fold: {}, size: null, skipDays: 7, sentLog: {}, batches: [], text: '', templates: [], lists: [], delayMin: 10, delayMax: 30, dailyCap: 60, sent: { day: '', n: 0 } },
     (() => { try { return JSON.parse(localStorage.getItem(KEY)) || {}; } catch (_) { return {}; } })()
   );
   const today = () => new Date().toLocaleDateString('sv'); // YYYY-MM-DD, local time
@@ -46,7 +46,15 @@
       recipients: 'Recipients', selAll: 'Select shown', clear: 'Clear', search: 'Search name or number...',
       lists: 'Saved lists...', listName: 'List name', save: 'Save', del: 'Delete', message: 'Message',
       tpls: 'Templates...', tplName: 'Template name', msgPh: 'Write your message...',
-      hint: '{name} = first name · {Hi|Hello|Hey} = one picked at random',
+      hint: '{name} · {full name} · {number} · {date} · {weekday} · {Hi|Hello|Hey} = one picked at random',
+      sentAgo: (d) => (d < 1 ? 'sent today' : `sent ${d}d ago`), skipDays: 'Skip people who got a broadcast in the last', days: 'days (0 = off)',
+      skipRow: (n, d) => `Skip ${n} who already got a broadcast in the last ${d} days`, nothing: 'Nothing to send: everyone was skipped.',
+      histSum: (n) => `History (${n})`, histEmpty: 'No batches sent yet.', histClear: 'Clear history',
+      histLine: (when, n, txt) => `${when} · ${n} sent · ${txt}`,
+      schedFor: 'Schedule for', schedBtn: 'Schedule', schedCancel: 'Cancel schedule', schedBad: 'Pick a future time (up to 7 days ahead).',
+      schedNeed: 'Pick recipients and write a message (or attach media) first.', schedBusy: 'A batch is already scheduled or running.',
+      schedSet: (at, n) => `Scheduled for ${at}: ${n} contact(s). Keep this tab open; you will be asked to confirm before it starts.`,
+      schedInfo: (at, n) => `Scheduled: ${at} · ${n} contact(s)`, dueNote: 'Your scheduled batch is due. ',
       attach: 'Attach media', change: 'Change media', remove: 'Remove', pauseBetween: 'Pause between messages', to: 'to', sec: 's',
       dailyCap: 'Daily cap', messagesWord: 'messages', testMe: 'Test to myself', yes: 'Yes, send', cancel: 'Cancel',
       pause: 'Pause', resume: 'Resume', stop: 'Stop',
@@ -72,7 +80,15 @@
       recipients: 'Destinatários', selAll: 'Marcar exibidos', clear: 'Limpar', search: 'Buscar nome ou número...',
       lists: 'Listas salvas...', listName: 'Nome da lista', save: 'Salvar', del: 'Apagar', message: 'Mensagem',
       tpls: 'Modelos...', tplName: 'Nome do modelo', msgPh: 'Escreva sua mensagem...',
-      hint: '{name} = primeiro nome · {Oi|Olá|E aí} = uma opção ao acaso',
+      hint: '{nome} · {nome completo} · {numero} · {data} · {dia} · {Oi|Olá|E aí} = uma opção ao acaso',
+      sentAgo: (d) => (d < 1 ? 'enviado hoje' : `enviado há ${d}d`), skipDays: 'Pular quem recebeu um envio nos últimos', days: 'dias (0 = desligado)',
+      skipRow: (n, d) => `Pular ${n} que já recebeu(ram) um envio nos últimos ${d} dias`, nothing: 'Nada a enviar: todos foram pulados.',
+      histSum: (n) => `Histórico (${n})`, histEmpty: 'Nenhum lote enviado ainda.', histClear: 'Limpar histórico',
+      histLine: (when, n, txt) => `${when} · ${n} enviada(s) · ${txt}`,
+      schedFor: 'Agendar para', schedBtn: 'Agendar', schedCancel: 'Cancelar agendamento', schedBad: 'Escolha um horário futuro (até 7 dias).',
+      schedNeed: 'Escolha destinatários e escreva uma mensagem (ou anexe mídia) primeiro.', schedBusy: 'Já há um lote agendado ou em andamento.',
+      schedSet: (at, n) => `Agendado para ${at}: ${n} contato(s). Mantenha esta aba aberta; você confirma antes de começar.`,
+      schedInfo: (at, n) => `Agendado: ${at} · ${n} contato(s)`, dueNote: 'Seu lote agendado chegou na hora. ',
       attach: 'Anexar mídia', change: 'Trocar mídia', remove: 'Remover', pauseBetween: 'Pausa entre mensagens', to: 'a', sec: 's',
       dailyCap: 'Limite diário', messagesWord: 'mensagens', testMe: 'Testar em mim', yes: 'Sim, enviar', cancel: 'Cancelar',
       pause: 'Pausar', resume: 'Retomar', stop: 'Parar',
@@ -152,6 +168,18 @@
   #wbc-limits summary{cursor:pointer}
   #wbc-limits .wbc-lrow{display:flex;align-items:center;gap:6px;margin:6px 0;flex-wrap:wrap}
   #wbc-limits input{width:56px;background:var(--wbc-input);color:inherit;border:0;border-radius:6px;padding:3px 5px;font:12px system-ui}
+  #wbc-sched{margin:0 12px 6px;display:flex;align-items:center;gap:6px;font-size:12px;color:var(--wbc-muted);flex-wrap:wrap}
+  #wbc-when{background:var(--wbc-input);color:inherit;border:0;border-radius:6px;padding:3px 5px;font:12px system-ui;color-scheme:dark}
+  #wbc-panel.wbc-light #wbc-when{color-scheme:light}
+  #wbc-sinfo{display:none;margin:0 12px 6px;font-size:12px;color:#00a884}
+  #wbc-sinfo.on{display:block}
+  #wbc-hist{margin:0 12px 6px;font-size:12px;color:var(--wbc-muted)}
+  #wbc-hist summary{cursor:pointer}
+  #wbc-histbody{max-height:160px;overflow-y:auto;margin-top:4px}
+  #wbc-histbody details{margin:2px 0}
+  #wbc-histbody .wbc-hn{padding-left:14px;font-size:11px}
+  #wbc-rail.wbc-due #wbc-btn{color:#f5a623;animation:wbc-pulse 1s ease-in-out infinite}
+  @keyframes wbc-pulse{50%{opacity:.35}}
   #wbc-actions{padding:4px 12px 8px;display:flex;gap:8px}
   #wbc-go{flex:1;padding:9px 12px;border:0;border-radius:8px;background:#00a884;color:#111b21;font:600 14px system-ui;cursor:pointer}
   #wbc-go:disabled{opacity:.45;cursor:default}
@@ -199,11 +227,15 @@
       </div>
       <details id="wbc-limits"><summary id="wbc-limsum"></summary>
         <div class="wbc-lrow"><span data-t="pauseBetween"></span> <input id="wbc-dmin" type="number" min="5" max="300"> <span data-t="to"></span> <input id="wbc-dmax" type="number" min="5" max="300"> <span data-t="sec"></span></div>
+        <div class="wbc-lrow"><span data-t="skipDays"></span> <input id="wbc-skipd" type="number" min="0" max="365"> <span data-t="days"></span></div>
         <div class="wbc-lrow"><span data-t="dailyCap"></span> <input id="wbc-cap" type="number" min="1" max="300"> <span data-t="messagesWord"></span></div>
       </details>
+      <div id="wbc-sched"><span data-t="schedFor"></span><input type="datetime-local" id="wbc-when"><button class="wbc-btn2" id="wbc-sbtn" type="button" data-t="schedBtn"></button></div>
+      <div id="wbc-sinfo"><span id="wbc-sinfot"></span><button class="wbc-link" id="wbc-scancel" type="button" data-t="schedCancel"></button></div>
       <div id="wbc-actions"><button class="wbc-btn2" id="wbc-test" type="button" data-t="testMe"></button><button id="wbc-go" type="button"></button></div>
-      <div id="wbc-confirm"><div id="wbc-ctext"></div><div class="wbc-crow"><button class="ok" id="wbc-yes" type="button" data-t="yes"></button><button class="wbc-btn2" id="wbc-no" type="button" data-t="cancel"></button></div></div>
+      <div id="wbc-confirm"><div id="wbc-ctext"></div><label id="wbc-skiprow" style="display:none;margin-top:6px;font-size:12px"><input type="checkbox" id="wbc-skip" checked> <span id="wbc-skiptxt"></span></label><div class="wbc-crow"><button class="ok" id="wbc-yes" type="button" data-t="yes"></button><button class="wbc-btn2" id="wbc-no" type="button" data-t="cancel"></button></div></div>
       <div id="wbc-run"><div id="wbc-rtext"></div><div id="wbc-bar"><i></i></div><div class="wbc-crow"><button class="wbc-btn2" id="wbc-pause" type="button"></button><button class="wbc-btn2" id="wbc-stop" type="button" data-t="stop"></button></div></div>
+      <details id="wbc-hist"><summary id="wbc-histsum"></summary><div id="wbc-histbody"></div></details>
       <div id="wbc-status"></div>
       <div id="wbc-log"></div>
     </div>`;
@@ -215,7 +247,8 @@
     prev: $('wbc-prev'), limsum: $('wbc-limsum'), dmin: $('wbc-dmin'), dmax: $('wbc-dmax'), cap: $('wbc-cap'),
     test: $('wbc-test'), go: $('wbc-go'), confirm: $('wbc-confirm'), ctext: $('wbc-ctext'), yes: $('wbc-yes'), no: $('wbc-no'),
     run: $('wbc-run'), rtext: $('wbc-rtext'), bar: panel.querySelector('#wbc-bar i'), pause: $('wbc-pause'), stop: $('wbc-stop'),
-    status: $('wbc-status'), log: $('wbc-log'), lang: $('wbc-lang'),
+    status: $('wbc-status'), log: $('wbc-log'), lang: $('wbc-lang'), skip: $('wbc-skip'), skiprow: $('wbc-skiprow'), skiptxt: $('wbc-skiptxt'), skipd: $('wbc-skipd'),
+    when: $('wbc-when'), sbtn: $('wbc-sbtn'), sinfo: $('wbc-sinfo'), sinfot: $('wbc-sinfot'), scancel: $('wbc-scancel'), histsum: $('wbc-histsum'), histbody: $('wbc-histbody'),
     lsel: $('wbc-lsel'), lname: $('wbc-lname'), lsave: $('wbc-lsave'), ldel: $('wbc-ldel'),
     tsel: $('wbc-tsel'), tname: $('wbc-tname'), tsave: $('wbc-tsave'), tdel: $('wbc-tdel'),
   };
@@ -233,10 +266,17 @@
   // --------------------------------------------------------------- templating
   // {a|b|c} -> one at random; {nome} / {name} -> first name of the recipient
   function render(tpl, c) {
-    const first = ((c && c.name) || '').trim().split(/\s+/)[0] || '';
+    const nm = ((c && c.name) || '').trim();
+    const first = nm.split(/\s+/)[0] || '';
+    const loc = opts.lang === 'pt' ? 'pt-BR' : 'en-US';
+    const now = new Date();
     let out = String(tpl).replace(/\{([^{}]*\|[^{}]*)\}/g, (_, g) => { const o = g.split('|'); return o[Math.floor(Math.random() * o.length)]; });
-    // {name} (and the older {nome}); with no known name it disappears together with its separator
-    out = first ? out.replace(/\{(nome|name)\}/gi, first) : out.replace(/[,\s]*\{(nome|name)\}/gi, '');
+    const put = (re, val) => { out = val ? out.replace(re, () => val) : out.replace(new RegExp('[,\\s]*' + re.source, re.flags), ''); };
+    // longer names first so {full name} is not read as {name}; with no known name a variable disappears with its separator
+    put(/\{(full ?name|nome completo)\}/gi, nm);
+    put(/\{(nome|name)\}/gi, first);
+    put(/\{(number|n[uú]mero)\}/gi, (c && c.number) || '');
+    out = out.replace(/\{(date|data)\}/gi, () => now.toLocaleDateString(loc)).replace(/\{(weekday|dia)\}/gi, () => now.toLocaleDateString(loc, { weekday: 'long' }));
     return out.trim();
   }
 
@@ -272,6 +312,10 @@
 
   const fmtNum = (n) => (n && n.length > 6 ? '+' + n : n || '');
 
+  const DAY = 86400000;
+  const sentDaysAgo = (id) => { const ts = opts.sentLog && opts.sentLog[id]; return ts ? Math.floor((Date.now() - ts) / DAY) : null; };
+  const recentlySent = (id) => { if (!(opts.skipDays > 0)) return false; const d = sentDaysAgo(id); return d !== null && d < opts.skipDays; };
+
   function renderList() {
     const q = el.search.value.trim().toLowerCase();
     const w = W();
@@ -301,6 +345,8 @@
       num.className = 'wbc-num';
       num.textContent = c.saved || c.name ? fmtNum(c.number) : '';
       row.append(cb, nm, num);
+      const ago = sentDaysAgo(c.id);
+      if (ago !== null && ago <= 30) { const sg = document.createElement('span'); sg.className = 'wbc-tag'; sg.textContent = t('sentAgo', ago); row.append(sg); }
       if (!c.saved) { const tg = document.createElement('span'); tg.className = 'wbc-tag'; tg.textContent = t('unsaved'); row.append(tg); }
       frag.appendChild(row);
     }
@@ -368,14 +414,15 @@
   });
   el.none.addEventListener('click', () => { sel.clear(); renderList(); update(); });
   const bindNum = (input, key, lo, hi) => input.addEventListener('change', () => {
-    let v = Math.round(+input.value || opts[key]);
+    let v = Math.round(+input.value);
+    if (input.value === '' || Number.isNaN(v)) v = opts[key];
     v = Math.min(hi, Math.max(lo, v));
     opts[key] = v;
     if (opts.delayMax < opts.delayMin) { if (key === 'delayMin') opts.delayMax = v; else opts.delayMin = v; }
-    el.dmin.value = opts.delayMin; el.dmax.value = opts.delayMax; el.cap.value = opts.dailyCap;
+    el.dmin.value = opts.delayMin; el.dmax.value = opts.delayMax; el.cap.value = opts.dailyCap; el.skipd.value = opts.skipDays;
     saveOpts(); update();
   });
-  bindNum(el.dmin, 'delayMin', 5, 300); bindNum(el.dmax, 'delayMax', 5, 300); bindNum(el.cap, 'dailyCap', 1, 300);
+  bindNum(el.skipd, 'skipDays', 0, 365); bindNum(el.dmin, 'delayMin', 5, 300); bindNum(el.dmax, 'delayMax', 5, 300); bindNum(el.cap, 'dailyCap', 1, 300);
 
   // ------------------------------------------------------ saved lists/templates
   function fillBank(sel2, items, ph) {
@@ -458,21 +505,38 @@
     update();
   }
 
-  function askConfirm() {
-    const n = sel.size;
-    if (!n || run.active) return;
-    if (n > sentLeft()) { say(t('capHit', opts.sent.n, opts.dailyCap)); return; }
-    el.ctext.textContent = t('confirm', !!file, !!el.text.value.trim(), n, opts.delayMin, opts.delayMax, eta(n));
+  let confirmDue = false;
+  let dupIds = new Set();
+  const effectiveList = () => [...sel.values()].filter((c) => !(dupIds.size && el.skip.checked && dupIds.has(c.id)));
+  function refreshConfirm() {
+    const n = effectiveList().length;
+    el.ctext.textContent = (confirmDue ? t('dueNote') : '') + (n ? t('confirm', !!file, !!el.text.value.trim(), n, opts.delayMin, opts.delayMax, eta(n)) : t('nothing'));
+    el.yes.disabled = !n;
+  }
+  function askConfirm(due) {
+    if (!sel.size || run.active) return;
+    confirmDue = due === true;
+    dupIds = new Set([...sel.values()].filter((c) => recentlySent(c.id)).map((c) => c.id));
+    el.skip.checked = true;
+    el.skiprow.style.display = dupIds.size ? '' : 'none';
+    el.skiptxt.textContent = dupIds.size ? t('skipRow', dupIds.size, opts.skipDays) : '';
+    const worst = sel.size - dupIds.size;
+    if (worst > sentLeft()) { say(t('capHit', opts.sent.n, opts.dailyCap)); if (!confirmDue) return; }
+    refreshConfirm();
     el.confirm.classList.add('on');
     el.go.disabled = true;
     el.test.disabled = true;
   }
-  const hideConfirm = () => { el.confirm.classList.remove('on'); update(); };
+  el.skip.addEventListener('change', refreshConfirm);
+  const hideConfirm = () => { el.confirm.classList.remove('on'); clearDue(); update(); };
 
   async function runBatch() {
     el.confirm.classList.remove('on');
-    const list = [...sel.values()];
+    const list = effectiveList();
+    if (!list.length) { hideConfirm(); return; }
+    clearDue();
     const tpl = el.text.value;
+    const done = [];
     run.active = true; run.pause = false; run.stop = false;
     el.run.classList.add('on');
     el.pause.textContent = t('pause');
@@ -488,7 +552,8 @@
       el.bar.style.width = (i / list.length) * 100 + '%';
       try {
         await sendOne(c.id, render(tpl, c));
-        ok++; streak = 0;
+        ok++; streak = 0; done.push({ id: c.id, name: c.name });
+        opts.sentLog[c.id] = Date.now();
         opts.sent = { day: today(), n: (opts.sent.day === today() ? opts.sent.n : 0) + 1 };
         saveOpts();
         log('✓ ' + c.name);
@@ -511,14 +576,74 @@
     run.active = false;
     el.run.classList.remove('on');
     el.bar.style.width = '0';
+    if (done.length) {
+      opts.batches.unshift({ ts: Date.now(), text: tpl.slice(0, 300), media: file ? file.name : '', recipients: done });
+      opts.batches.length = Math.min(opts.batches.length, 50);
+      for (const k of Object.keys(opts.sentLog)) if (Date.now() - opts.sentLog[k] > 90 * DAY) delete opts.sentLog[k];
+      saveOpts(); renderHist(); renderList();
+    }
     const msg = t('done', run.stop, ok, fail, run.stop ? list.length - ok - fail : 0);
     say(msg);
     log(msg, fail > 0);
     update();
   }
 
+  // ------------------------------------------------------------------ history
+  const fmtWhen = (ts) => new Date(ts).toLocaleString(opts.lang === 'pt' ? 'pt-BR' : 'en-GB', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
+  function renderHist() {
+    el.histsum.textContent = t('histSum', opts.batches.length);
+    el.histbody.textContent = '';
+    if (!opts.batches.length) { const e = document.createElement('div'); e.textContent = t('histEmpty'); el.histbody.appendChild(e); return; }
+    for (const b of opts.batches) {
+      const d = document.createElement('details');
+      const sm = document.createElement('summary');
+      const prev = (b.media ? '[' + b.media + '] ' : '') + b.text.replace(/\s+/g, ' ').slice(0, 60);
+      sm.textContent = t('histLine', fmtWhen(b.ts), b.recipients.length, prev);
+      const names = document.createElement('div');
+      names.className = 'wbc-hn';
+      names.textContent = b.recipients.map((r) => r.name || r.id.split('@')[0]).join(', ');
+      d.append(sm, names);
+      el.histbody.appendChild(d);
+    }
+    const clr = document.createElement('button');
+    clr.className = 'wbc-link'; clr.type = 'button'; clr.textContent = t('histClear');
+    clr.addEventListener('click', () => { opts.batches = []; opts.sentLog = {}; saveOpts(); renderHist(); renderList(); });
+    el.histbody.appendChild(clr);
+  }
+
+  // ----------------------------------------------------------------- schedule
+  // A scheduled batch never starts on its own: at the chosen time the panel opens and asks you to confirm.
+  let sched = null;
+  let flaggedTitle = null;
+  function clearDue() { rail.classList.remove('wbc-due'); if (flaggedTitle !== null) { document.title = flaggedTitle; flaggedTitle = null; } }
+  function showSched() {
+    el.sinfo.classList.toggle('on', !!sched);
+    if (sched) el.sinfot.textContent = t('schedInfo', fmtWhen(sched.at), sched.list.length) + ' ';
+  }
+  el.sbtn.addEventListener('click', () => {
+    if (sched || run.active) { say(t('schedBusy')); return; }
+    if (!sel.size || !(el.text.value.trim() || file)) { say(t('schedNeed')); return; }
+    const at = el.when.value ? new Date(el.when.value).getTime() : NaN;
+    if (!(at > Date.now() + 5000) || at > Date.now() + 7 * DAY) { say(t('schedBad')); return; }
+    sched = { at, list: [...sel.values()], text: el.text.value, file };
+    say(t('schedSet', fmtWhen(at), sched.list.length)); showSched();
+  });
+  el.scancel.addEventListener('click', () => { sched = null; showSched(); });
+  setInterval(() => {
+    if (!sched || sched.at > Date.now() || run.active || el.confirm.classList.contains('on')) return;
+    const s2 = sched; sched = null; showSched();
+    sel.clear(); for (const c of s2.list) sel.set(c.id, c);
+    el.text.value = s2.text; opts.text = s2.text; saveOpts(); setFile(s2.file);
+    setOpen(true).then(() => {
+      renderList(); update();
+      rail.classList.add('wbc-due'); if (flaggedTitle === null) { flaggedTitle = document.title; document.title = '(!) ' + flaggedTitle; }
+      askConfirm(true);
+    });
+  }, 1000);
+  window.addEventListener('beforeunload', (e) => { if (sched) { e.preventDefault(); e.returnValue = ''; } });
+
   el.test.addEventListener('click', testToMe);
-  el.go.addEventListener('click', askConfirm);
+  el.go.addEventListener('click', () => askConfirm(false));
   el.no.addEventListener('click', hideConfirm);
   el.yes.addEventListener('click', runBatch);
   el.pause.addEventListener('click', () => { run.pause = !run.pause; el.pause.textContent = run.pause ? t('resume') : t('pause'); });
@@ -551,7 +676,8 @@
     el.lang.textContent = opts.lang === 'pt' ? 'EN' : 'PT';
     el.pause.textContent = run.pause ? t('resume') : t('pause');
     el.attach.textContent = file ? t('change') : t('attach');
-    refreshBanks(); renderList(); update();
+    refreshBanks(); renderList(); update(); renderHist(); showSched();
+    if (el.confirm.classList.contains('on')) refreshConfirm();
   }
   el.lang.addEventListener('click', () => { opts.lang = opts.lang === 'pt' ? 'en' : 'pt'; saveOpts(); applyLang(); });
 
@@ -573,7 +699,7 @@
       dragged = false;
       placePanel();
       el.text.value = el.text.value || opts.text || '';
-      el.dmin.value = opts.delayMin; el.dmax.value = opts.delayMax; el.cap.value = opts.dailyCap;
+      el.dmin.value = opts.delayMin; el.dmax.value = opts.delayMax; el.cap.value = opts.dailyCap; el.skipd.value = opts.skipDays;
       refreshBanks(); renderList(); update();
     }
     panel.classList.toggle('open', open);

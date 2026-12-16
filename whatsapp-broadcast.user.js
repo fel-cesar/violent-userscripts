@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         WhatsApp Web - Broadcast
 // @namespace    local.wa-broadcast
-// @version      0.2.0
+// @version      0.2.1
 // @description  Rail button: send one message (with or without media) to several contacts, paced and confirmed by you
 // @match        https://web.whatsapp.com/*
 // @noframes
@@ -23,7 +23,7 @@
 
 (() => {
   'use strict';
-  const VERSION = '0.2.0'; // keep in sync with @version
+  const VERSION = '0.2.1'; // keep in sync with @version
   const MAX_BATCH = 30; // hard cap on recipients per batch
   const MAX_ERRORS = 3; // stop the batch after this many failures in a row
   const MAX_FILE_MB = 64;
@@ -174,19 +174,21 @@
     let list = [];
     try { list = await w.contact.list(); } catch (_) {}
     const map = new Map();
+    const isSaved = (c) => !!c && !!c.isMyContact && !!c.name && String(c.name).replace(/\D/g, '') !== String((c.id && c.id.user) || '');
+    // saved contacts only come from the address book; the full contact store also holds every group participant (tens of thousands)
     for (const c of list || []) {
-      if (!c || !c.id || c.id.server !== 'c.us' || c.isMe) continue;
-      const id = c.id._serialized;
-      const saved = !!c.isMyContact && !!c.name && c.name !== c.id.user;
-      const nick = c.name && c.name !== c.id.user ? String(c.name) : c.pushname ? String(c.pushname) : '';
-      const prev = map.get(id);
-      if (!prev || (saved && !prev.saved)) map.set(id, { id, name: saved ? String(c.name) : nick, number: c.id.user, saved });
+      if (!c || !c.id || c.id.server !== 'c.us' || c.isMe || !isSaved(c)) continue;
+      map.set(c.id._serialized, { id: c.id._serialized, name: String(c.name), number: c.id.user, saved: true });
     }
+    // unsaved: only people you actually have a chat with (chats are keyed by lid, the phone number is on the contact)
     try {
       const me = (w.conn.getMyUserId() || {})._serialized;
       for (const ch of (await w.chat.list({ onlyUsers: true })) || []) {
-        const id = ch.id && ch.id._serialized;
-        if (id && ch.id.server === 'c.us' && !map.has(id) && id !== me) map.set(id, { id, name: '', number: ch.id.user, saved: false });
+        const ct = ch.contact || {};
+        const pn = ch.id.server === 'c.us' ? ch.id : ct.phoneNumber;
+        const id = pn && pn._serialized;
+        if (!id || !/@c\.us$/.test(id) || id === me || map.has(id) || ct.isMe) continue;
+        map.set(id, { id, name: isSaved(ct) ? String(ct.name) : ct.pushname ? String(ct.pushname) : '', number: pn.user, saved: isSaved(ct) });
       }
     } catch (_) {}
     contacts = [...map.values()].sort((a, b) => (a.saved === b.saved ? (a.name || a.number).localeCompare(b.name || b.number, undefined, { sensitivity: 'base', numeric: true }) : a.saved ? -1 : 1));

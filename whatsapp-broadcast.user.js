@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         WhatsApp Web - Broadcast
 // @namespace    local.wa-broadcast
-// @version      0.4.1
+// @version      0.5.0
 // @description  Rail button: send one message (with or without media) to several contacts, paced and confirmed by you
 // @match        https://web.whatsapp.com/*
 // @noframes
@@ -23,7 +23,7 @@
 
 (() => {
   'use strict';
-  const VERSION = '0.4.1'; // keep in sync with @version
+  const VERSION = '0.5.0'; // keep in sync with @version
   const MAX_BATCH = 30; // hard cap on recipients per batch
   const MAX_ERRORS = 3; // stop the batch after this many failures in a row
   const MAX_FILE_MB = 64;
@@ -111,7 +111,7 @@
   #wbc-panel{position:fixed;z-index:99999;width:400px;min-width:340px;min-height:380px;max-width:calc(100vw - 16px);max-height:calc(100vh - 16px);resize:both;display:none;flex-direction:column;border-radius:12px;box-shadow:0 4px 20px #0007;font:14px system-ui;overflow:hidden;background:#202c33;color:#e9edef;--wbc-line:#2a3942;--wbc-muted:#8696a0;--wbc-hover:#2a3942;--wbc-input:#2a3942}
   #wbc-panel.wbc-light{background:#fff;color:#111b21;--wbc-line:#e9edef;--wbc-muted:#667781;--wbc-hover:#f0f2f5;--wbc-input:#f0f2f5}
   #wbc-panel.open{display:flex}
-  #wbc-head{padding:10px 12px 4px;font-weight:600;display:flex;align-items:baseline;justify-content:space-between}
+  #wbc-head{cursor:move;user-select:none;touch-action:none;padding:10px 12px 4px;font-weight:600;display:flex;align-items:baseline;justify-content:space-between}
   .wbc-ver{font:400 11px system-ui;color:var(--wbc-muted)}
   #wbc-body{overflow-y:auto;flex:1;min-height:0;display:flex;flex-direction:column}
   #wbc-body>*{flex:0 0 auto}
@@ -570,6 +570,7 @@
   async function setOpen(open) {
     if (open && !rail.isConnected) return; // still on the splash screen
     if (open) {
+      dragged = false;
       placePanel();
       el.text.value = el.text.value || opts.text || '';
       el.dmin.value = opts.delayMin; el.dmax.value = opts.delayMax; el.cap.value = opts.dailyCap;
@@ -584,7 +585,25 @@
     if (isOpen() && !panel.contains(e.target) && !rail.contains(e.target)) setOpen(false);
   }, true);
   document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && isOpen() && !run.active) setOpen(false); });
-  addEventListener('resize', () => { if (isOpen()) placePanel(); });
+  addEventListener('resize', () => { if (isOpen() && !dragged) placePanel(); });
+
+  // drag the panel by its header; it goes back to its original place the next time it is opened
+  let dragged = false;
+  const head = panel.querySelector('#wbc-head');
+  head.addEventListener('pointerdown', (e) => {
+    if (e.button !== 0 || e.target.closest('button')) return;
+    const sx = e.clientX, sy = e.clientY, l0 = panel.offsetLeft, t0 = panel.offsetTop;
+    const move = (m) => {
+      dragged = true;
+      const x = Math.min(innerWidth - 60, Math.max(60 - panel.offsetWidth, l0 + m.clientX - sx));
+      const y = Math.min(innerHeight - 40, Math.max(0, t0 + m.clientY - sy));
+      panel.style.left = x + 'px'; panel.style.top = y + 'px';
+    };
+    const up = () => { document.removeEventListener('pointermove', move, true); document.removeEventListener('pointerup', up, true); };
+    document.addEventListener('pointermove', move, true);
+    document.addEventListener('pointerup', up, true);
+    e.preventDefault();
+  });
 
   // ---------------------------------------------------------------- mounting
   function findMetaAI() {

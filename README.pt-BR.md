@@ -89,7 +89,7 @@ Botões de download no canto inferior direito do Instagram sempre que há um pos
 - **⬇ Current** salva a foto ou o vídeo que você está vendo (em um carrossel, o slide na tela).
 - **⬇ All** salva todos os slides, fotos e vídeos, em um único ZIP, para o navegador não bloquear vários downloads.
 - Maior tamanho que o Instagram oferece. Os vídeos maiores geralmente vêm com vídeo VP9 e áudio AAC separados; o script os junta em um MP4 sem recodificar. Isso demora mais e usa bastante memória em vídeos longos.
-- VP9 toca no Chrome, Firefox e VLC, mas alguns players e editores (o QuickTime, por exemplo) podem não abrir. Marque **H.264** para um arquivo mais compatível, geralmente com resolução menor.
+- VP9 toca no Chrome, Firefox e VLC, mas alguns players e editores (o QuickTime, por exemplo) podem não abrir. Escolha o formato do vídeo no menu (a escolha é lembrada): **Best** (maior tamanho, qualquer codec), **VP9** ou **H.264** (mais compatível, às vezes com resolução menor). Fotos sempre vêm no maior tamanho.
 - Usa a sua sessão logada e apenas os servidores do próprio Instagram. Stories não são suportados.
 - Baixe só o que você tem direito de guardar e não republique o trabalho de outras pessoas sem permissão.
 

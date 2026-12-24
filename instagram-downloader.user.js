@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Instagram - Media Downloader
 // @namespace    local.ig-downloader
-// @version      0.1.1
+// @version      0.2.0
 // @description  Buttons to download the current photo/video, or every slide of a post as one ZIP, at the largest size Instagram serves.
 // @match        https://www.instagram.com/*
 // @noframes
@@ -17,7 +17,7 @@
 
 (() => {
   'use strict';
-  const VERSION = '0.1.1'; // keep in sync with @version
+  const VERSION = '0.2.0'; // keep in sync with @version
 
   // <pure>
   // ---------------------------------------------------------------- MP4: join one video and one audio stream
@@ -187,15 +187,23 @@
   const area = (x) => x.width * x.height;
   const largest = (list) => [...(list || [])].sort((x, y) => area(y) - area(x))[0];
 
-  function dashStreams(manifest) {
+  // download modes: which video codec to take
+  const MODES = {
+    best: { label: 'Best', codec: null }, // largest resolution, whatever the codec
+    vp9: { label: 'VP9', codec: /^vp0?9/i },
+    h264: { label: 'H.264', codec: /^avc/i }, // plays almost everywhere
+  };
+
+  function dashStreams(manifest, codec) {
     const reps = [...new DOMParser().parseFromString(manifest, 'text/xml').querySelectorAll('Representation')].map((r) => ({
       width: Number(r.getAttribute('width')) || 0,
       height: Number(r.getAttribute('height')) || 0,
       bandwidth: Number(r.getAttribute('bandwidth')) || 0,
+      codecs: r.getAttribute('codecs') || r.parentElement.getAttribute('codecs') || '',
       url: r.querySelector('BaseURL')?.textContent,
     })).filter((r) => r.url);
     const rank = (x, y) => area(y) - area(x) || y.bandwidth - x.bandwidth;
-    return { video: reps.filter((r) => r.width).sort(rank)[0], audio: reps.filter((r) => !r.width).sort(rank)[0] };
+    return { video: reps.filter((r) => r.width && (!codec || codec.test(r.codecs))).sort(rank)[0], audio: reps.filter((r) => !r.width).sort(rank)[0] };
   }
 
   async function bytes(url) {
@@ -205,7 +213,7 @@
   }
 
   // one slide -> { data, ext, type, width, height, note }
-  async function slideFile(m, compatible) {
+  async function slideFile(m, mode) {
     if (m.media_type !== 2) {
       const img = largest(m.image_versions2?.candidates);
       if (!img) throw new Error('no image found');
@@ -213,14 +221,21 @@
       const [ext, type] = data[0] === 0x89 ? ['png', 'image/png'] : data[0] === 0x52 ? ['webp', 'image/webp'] : data[0] === 0xff ? ['jpg', 'image/jpeg'] : ['heic', 'image/heic'];
       return { data, ext, type, width: img.width, height: img.height };
     }
-    const simple = largest(m.video_versions); // one file with sound, H.264
-    const dash = m.video_dash_manifest ? dashStreams(m.video_dash_manifest) : {};
+    const simple = largest(m.video_versions); // one file with sound, always H.264
+    const { codec } = MODES[mode];
+    const manifest = m.video_dash_manifest;
+    let dash = manifest ? dashStreams(manifest, codec) : {};
     let note = '';
-    if (dash.video && (!simple || (!compatible && area(dash.video) > area(simple)))) {
+    if (mode === 'vp9' && !dash.video) {
+      note = 'no VP9 version, saved another format';
+      dash = manifest ? dashStreams(manifest, null) : {};
+    }
+    const wantVp9 = mode === 'vp9' && !note;
+    if (dash.video && (!simple || wantVp9 || area(dash.video) > area(simple))) {
       try {
         const video = await bytes(dash.video.url);
         const data = dash.audio ? new Uint8Array(await new Blob(mergeMp4(video, await bytes(dash.audio.url))).arrayBuffer()) : video;
-        return { data, ext: 'mp4', type: 'video/mp4', width: dash.video.width, height: dash.video.height };
+        return { data, ext: 'mp4', type: 'video/mp4', width: dash.video.width, height: dash.video.height, note };
       } catch (e) {
         if (!simple) throw e;
         console.warn('[ig-downloader] could not join the streams:', e);
@@ -242,7 +257,7 @@
   }
 
   // ---------------------------------------------------------------- panel
-  const KEY = 'igdl-compatible';
+  const KEY = 'igdl-mode';
   const el = (tag, css, text) => { const n = document.createElement(tag); n.style.cssText = css; if (text) n.textContent = text; return n; };
   const panel = el('div', 'position:fixed;right:20px;bottom:96px;z-index:2147483647;display:none;flex-direction:column;align-items:flex-end;gap:6px;font:600 13px system-ui,sans-serif;');
   panel.id = 'igdl-panel';
@@ -252,14 +267,20 @@
   const button = (text) => el('button', 'border:0;border-radius:8px;padding:7px 12px;background:#0095f6;color:#fff;font:inherit;cursor:pointer;', text);
   const one = button('⬇ Current');
   const all = button('⬇ All');
-  const label = el('label', 'display:flex;gap:4px;align-items:center;color:#fff;font-weight:400;cursor:pointer;padding-right:4px;');
-  label.title = 'Videos as H.264 (plays everywhere, often lower resolution) instead of the largest size (VP9)';
-  const box = el('input', 'margin:0;');
-  box.type = 'checkbox';
-  try { box.checked = localStorage.getItem(KEY) === '1'; } catch (_) {}
-  box.onchange = () => { try { localStorage.setItem(KEY, box.checked ? '1' : '0'); } catch (_) {} };
-  label.append(box, 'H.264');
-  row.append(one, all, label);
+  const select = el('select', 'border:0;border-radius:8px;padding:6px 4px;background:#333;color:#fff;font:inherit;font-weight:400;cursor:pointer;');
+  select.title = 'Video format. Best: largest size, any codec. VP9: the VP9 stream. H.264: plays almost everywhere, sometimes smaller.';
+  for (const [value, { label }] of Object.entries(MODES)) {
+    const option = el('option', '', label);
+    option.value = value;
+    select.appendChild(option);
+  }
+  try {
+    // 0.1.x had an "H.264" checkbox: keep that choice
+    const saved = localStorage.getItem(KEY) || (localStorage.getItem('igdl-compatible') === '1' ? 'h264' : 'best');
+    select.value = MODES[saved] ? saved : 'best';
+  } catch (_) {}
+  select.onchange = () => { try { localStorage.setItem(KEY, select.value); } catch (_) {} };
+  row.append(one, all, select);
   panel.append(status, row);
   // keep Instagram from treating clicks here as "clicked outside the post"
   for (const type of ['click', 'mousedown', 'mouseup', 'pointerdown', 'pointerup']) panel.addEventListener(type, (e) => e.stopPropagation());
@@ -283,7 +304,7 @@
       for (const i of wanted) {
         say(`Downloading ${files.length + failed.length + 1} of ${wanted.length}…`);
         try {
-          const f = await slideFile(slides[i], box.checked);
+          const f = await slideFile(slides[i], select.value);
           f.name = slides.length > 1 ? `${base}-${String(i + 1).padStart(2, '0')}.${f.ext}` : `${base}.${f.ext}`;
           if (f.note) notes.push(`${i + 1}: ${f.note}`);
           files.push(f);

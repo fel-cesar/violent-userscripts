@@ -89,7 +89,7 @@ Download buttons at the bottom right of Instagram whenever a post or reel is on 
 - **⬇ Current** saves the photo or video you are looking at (in a carousel, the slide on screen).
 - **⬇ All** saves every slide, photos and videos, as one ZIP, so the browser does not block multiple downloads.
 - Largest size Instagram serves. Larger videos usually come as separate VP9 video and AAC audio; the script joins them into one MP4 without re-encoding. That takes longer and needs memory for long videos.
-- VP9 plays in Chrome, Firefox and VLC, but some players and editors (QuickTime, for example) may not open it. Tick **H.264** for a more compatible, often lower-resolution file.
+- VP9 plays in Chrome, Firefox and VLC, but some players and editors (QuickTime, for example) may not open it. Pick the video format in the dropdown (remembered): **Best** (largest size, any codec), **VP9**, or **H.264** (most compatible, sometimes lower resolution). Photos are always the largest size.
 - Uses your logged-in session and only Instagram's own servers. Stories are not supported.
 - Download only what you have the right to keep, and do not repost other people's work without permission.
 

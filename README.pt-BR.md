@@ -96,7 +96,7 @@ Botões de download no canto inferior direito do Instagram sempre que há um pos
 ## Atualização
 
 Cada script tem `@updateURL` / `@downloadURL` apontando para este repositório, então o Violentmonkey o atualiza sozinho (por padrão, cerca de uma vez por dia),
-ou use "Check for updates" (verificar atualizações) no painel dele e depois recarregue o WhatsApp Web. Cada painel mostra a versão em execução no canto superior direito (o Quality of Life mostra na dica do botão).
+ou use "Check for updates" (verificar atualizações) no painel dele e depois recarregue o WhatsApp Web. Cada painel mostra a versão em execução no canto superior direito (o Quality of Life mostra na dica do botão; o baixador do Instagram, ao lado dos botões).
 
 ## Observações
 

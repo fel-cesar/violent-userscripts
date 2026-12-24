@@ -96,7 +96,7 @@ Download buttons at the bottom right of Instagram whenever a post or reel is on 
 ## Updating
 
 Each script has `@updateURL` / `@downloadURL` pointing at this repo, so Violentmonkey updates it on its own schedule (about once a day by default),
-or use "Check for updates" in its dashboard, then reload WhatsApp Web. Each panel shows its running version at the top right (Quality of Life and the Instagram downloader show it in a tooltip).
+or use "Check for updates" in its dashboard, then reload WhatsApp Web. Each panel shows its running version at the top right (Quality of Life shows it in its button tooltip; the Instagram downloader, next to its buttons).
 
 ## Notes
 

@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Instagram - Media Downloader
 // @namespace    local.ig-downloader
-// @version      0.2.0
+// @version      0.2.1
 // @description  Buttons to download the current photo/video, or every slide of a post as one ZIP, at the largest size Instagram serves.
 // @match        https://www.instagram.com/*
 // @noframes
@@ -17,7 +17,7 @@
 
 (() => {
   'use strict';
-  const VERSION = '0.2.0'; // keep in sync with @version
+  const VERSION = '0.2.1'; // keep in sync with @version
 
   // <pure>
   // ---------------------------------------------------------------- MP4: join one video and one audio stream
@@ -280,7 +280,8 @@
     select.value = MODES[saved] ? saved : 'best';
   } catch (_) {}
   select.onchange = () => { try { localStorage.setItem(KEY, select.value); } catch (_) {} };
-  row.append(one, all, select);
+  const version = el('span', 'padding:0 4px;color:#aaa;font-weight:400;font-size:11px;', `v${VERSION}`);
+  row.append(one, all, select, version);
   panel.append(status, row);
   // keep Instagram from treating clicks here as "clicked outside the post"
   for (const type of ['click', 'mousedown', 'mouseup', 'pointerdown', 'pointerup']) panel.addEventListener(type, (e) => e.stopPropagation());

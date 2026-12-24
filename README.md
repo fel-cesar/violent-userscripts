@@ -4,7 +4,7 @@
 
 [![Star](https://img.shields.io/github/stars/fel-cesar/violent-userscripts?style=social&label=Star)](https://github.com/fel-cesar/violent-userscripts) [![Follow @fel-cesar](https://img.shields.io/github/followers/fel-cesar?style=social&label=Follow%20%40fel-cesar)](https://github.com/fel-cesar)
 
-Personal [Violentmonkey](https://violentmonkey.github.io/) userscripts for WhatsApp Web.
+Personal [Violentmonkey](https://violentmonkey.github.io/) userscripts for WhatsApp Web and Instagram.
 
 > [!IMPORTANT]
 > **You need [Violentmonkey](https://violentmonkey.github.io/) installed first.** These scripts do nothing on their own: they run through that free browser extension.
@@ -17,7 +17,7 @@ Personal [Violentmonkey](https://violentmonkey.github.io/) userscripts for Whats
 1. Install **Violentmonkey** (see above).
 2. Click an **Install with Violentmonkey** button below. A Violentmonkey tab opens with the script.
 3. Click **Confirm installation** in that tab.
-4. Open or reload [WhatsApp Web](https://web.whatsapp.com/). After the loading screen, the new buttons appear in the left side rail.
+4. Open or reload [WhatsApp Web](https://web.whatsapp.com/). After the loading screen, the new buttons appear in the left side rail. (For the Instagram downloader, reload instagram.com and open a post instead.)
 5. Install **Unread DMs** first: **Mark read** needs it. They appear under Meta AI (Unread DMs, then Mark read); **Quality of Life** is the sliders icon at the bottom of the rail, above Media.
 
 GitHub opens links in the same tab, so for install buttons that open in a new tab, with a step-by-step guide, use the [install page](https://fel-cesar.github.io/violent-userscripts/).
@@ -80,18 +80,31 @@ Send one message (with or without a photo, video, audio or file) to several save
 - **Needs the Unread DMs script installed**, because that one loads WA-JS.
 - WhatsApp's terms forbid bulk and automated messaging and accounts can be banned for it. Use it for people who expect to hear from you, in small batches, at your own risk.
 
+### Instagram - Media Downloader
+
+[![Install with Violentmonkey](https://img.shields.io/badge/Instagram%20Downloader-Install%20with%20Violentmonkey-00a884?style=for-the-badge)](https://raw.githubusercontent.com/fel-cesar/violent-userscripts/main/instagram-downloader.user.js)
+
+Download buttons at the bottom right of Instagram whenever a post or reel is on screen. Standalone.
+
+- **⬇ Current** saves the photo or video you are looking at (in a carousel, the slide on screen).
+- **⬇ All** saves every slide, photos and videos, as one ZIP, so the browser does not block multiple downloads.
+- Largest size Instagram serves. Larger videos usually come as separate VP9 video and AAC audio; the script joins them into one MP4 without re-encoding. That takes longer and needs memory for long videos.
+- VP9 plays in Chrome, Firefox and VLC, but some players and editors (QuickTime, for example) may not open it. Tick **H.264** for a more compatible, often lower-resolution file.
+- Uses your logged-in session and only Instagram's own servers. Stories are not supported.
+- Download only what you have the right to keep, and do not repost other people's work without permission.
+
 ## Updating
 
 Each script has `@updateURL` / `@downloadURL` pointing at this repo, so Violentmonkey updates it on its own schedule (about once a day by default),
-or use "Check for updates" in its dashboard, then reload WhatsApp Web. Each panel shows its running version at the top right (Quality of Life shows it in its button tooltip).
+or use "Check for updates" in its dashboard, then reload WhatsApp Web. Each panel shows its running version at the top right (Quality of Life and the Instagram downloader show it in a tooltip).
 
 ## Notes
 
 - The Unread DMs script uses [WA-JS](https://github.com/wppconnect-team/wa-js), pinned in `@require`. The Mark read script reuses it instead of loading it a second time.
-- All scripts run only inside your own logged-in WhatsApp Web tab; nothing is sent anywhere else.
+- All scripts run only inside your own logged-in WhatsApp Web or Instagram tab; nothing is sent anywhere else.
 - Marking a group as read sends read receipts exactly like opening it would. Auto-read does this automatically.
 - Bump `@version` in a script's header (and its `VERSION` constant) on every change so updates are picked up.
 
 ## License
 
-Free to use, copy and modify under the [MIT License](LICENSE): keep the copyright notice and credit the author (Felipe Cesar). **Use at your own risk**: the scripts are provided as is, with no warranty. They automate parts of your own WhatsApp Web tab, so you are responsible for how you use them (for example, marking groups as read sends read receipts).
+Free to use, copy and modify under the [MIT License](LICENSE): keep the copyright notice and credit the author (Felipe Cesar). **Use at your own risk**: the scripts are provided as is, with no warranty. They automate parts of your own WhatsApp Web and Instagram tabs, so you are responsible for how you use them (for example, marking groups as read sends read receipts).

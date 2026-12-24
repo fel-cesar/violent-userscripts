@@ -4,7 +4,7 @@
 
 [![Star](https://img.shields.io/github/stars/fel-cesar/violent-userscripts?style=social&label=Star)](https://github.com/fel-cesar/violent-userscripts) [![Follow @fel-cesar](https://img.shields.io/github/followers/fel-cesar?style=social&label=Follow%20%40fel-cesar)](https://github.com/fel-cesar)
 
-Userscripts pessoais do [Violentmonkey](https://violentmonkey.github.io/) para o WhatsApp Web.
+Userscripts pessoais do [Violentmonkey](https://violentmonkey.github.io/) para o WhatsApp Web e o Instagram.
 
 > [!IMPORTANT]
 > **Você precisa ter o [Violentmonkey](https://violentmonkey.github.io/) instalado primeiro.** Estes scripts não fazem nada sozinhos: eles rodam por meio dessa extensão gratuita do navegador.
@@ -17,7 +17,7 @@ Userscripts pessoais do [Violentmonkey](https://violentmonkey.github.io/) para o
 1. Instale o **Violentmonkey** (veja acima).
 2. Clique em um botão **Install with Violentmonkey** abaixo. Uma aba do Violentmonkey abre com o script.
 3. Clique em **Confirm installation** (confirmar instalação) nessa aba.
-4. Abra ou recarregue o [WhatsApp Web](https://web.whatsapp.com/). Depois da tela de carregamento, os novos botões aparecem na barra lateral esquerda.
+4. Abra ou recarregue o [WhatsApp Web](https://web.whatsapp.com/). Depois da tela de carregamento, os novos botões aparecem na barra lateral esquerda. (Para o baixador do Instagram, recarregue o instagram.com e abra um post.)
 5. Instale o **Unread DMs** primeiro: o **Mark read** depende dele. Eles aparecem abaixo do Meta AI (Unread DMs, depois Mark read); o **Quality of Life** é o ícone de controles deslizantes no fim da barra, acima de Media.
 
 O GitHub abre os links na mesma aba; para botões de instalação que abrem em nova aba, com um passo a passo, use a [página de instalação](https://fel-cesar.github.io/violent-userscripts/).
@@ -80,6 +80,19 @@ Envia uma mensagem (com ou sem foto, vídeo, áudio ou arquivo) para vários con
 - **Precisa do script Unread DMs instalado**, pois é ele que carrega o WA-JS.
 - Os termos do WhatsApp proíbem envio em massa e automatizado, e contas podem ser banidas. Use com pessoas que esperam receber mensagem sua, em lotes pequenos, por sua conta e risco.
 
+### Instagram - Media Downloader (baixar mídia)
+
+[![Install with Violentmonkey](https://img.shields.io/badge/Instagram%20Downloader-Install%20with%20Violentmonkey-00a884?style=for-the-badge)](https://raw.githubusercontent.com/fel-cesar/violent-userscripts/main/instagram-downloader.user.js)
+
+Botões de download no canto inferior direito do Instagram sempre que há um post ou reel na tela. Funciona sozinho.
+
+- **⬇ Current** salva a foto ou o vídeo que você está vendo (em um carrossel, o slide na tela).
+- **⬇ All** salva todos os slides, fotos e vídeos, em um único ZIP, para o navegador não bloquear vários downloads.
+- Maior tamanho que o Instagram oferece. Os vídeos maiores geralmente vêm com vídeo VP9 e áudio AAC separados; o script os junta em um MP4 sem recodificar. Isso demora mais e usa bastante memória em vídeos longos.
+- VP9 toca no Chrome, Firefox e VLC, mas alguns players e editores (o QuickTime, por exemplo) podem não abrir. Marque **H.264** para um arquivo mais compatível, geralmente com resolução menor.
+- Usa a sua sessão logada e apenas os servidores do próprio Instagram. Stories não são suportados.
+- Baixe só o que você tem direito de guardar e não republique o trabalho de outras pessoas sem permissão.
+
 ## Atualização
 
 Cada script tem `@updateURL` / `@downloadURL` apontando para este repositório, então o Violentmonkey o atualiza sozinho (por padrão, cerca de uma vez por dia),
@@ -88,10 +101,10 @@ ou use "Check for updates" (verificar atualizações) no painel dele e depois re
 ## Observações
 
 - O Unread DMs usa o [WA-JS](https://github.com/wppconnect-team/wa-js), fixado em `@require`. O Mark read reaproveita essa biblioteca em vez de carregá-la de novo.
-- Todos os scripts rodam apenas dentro da sua própria aba logada do WhatsApp Web; nada é enviado para outro lugar.
+- Todos os scripts rodam apenas dentro da sua própria aba logada do WhatsApp Web ou do Instagram; nada é enviado para outro lugar.
 - Marcar um grupo como lido envia confirmação de leitura, exatamente como abrir o grupo. A leitura automática faz isso sozinha.
 - Aumente o `@version` no cabeçalho do script (e a constante `VERSION`) a cada mudança para que a atualização seja detectada.
 
 ## Licença
 
-Uso, cópia e modificação livres sob a [Licença MIT](LICENSE): mantenha o aviso de copyright e dê o crédito ao autor (Felipe Cesar). **Use por sua conta e risco**: os scripts são fornecidos como estão, sem garantia. Eles automatizam partes da sua própria aba do WhatsApp Web, então você é responsável pelo uso (por exemplo, marcar grupos como lidos envia confirmação de leitura).
+Uso, cópia e modificação livres sob a [Licença MIT](LICENSE): mantenha o aviso de copyright e dê o crédito ao autor (Felipe Cesar). **Use por sua conta e risco**: os scripts são fornecidos como estão, sem garantia. Eles automatizam partes das suas próprias abas do WhatsApp Web e do Instagram, então você é responsável pelo uso (por exemplo, marcar grupos como lidos envia confirmação de leitura).

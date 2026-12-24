@@ -1,8 +1,8 @@
 // ==UserScript==
 // @name         Instagram - Media Downloader
 // @namespace    local.ig-downloader
-// @version      0.2.1
-// @description  Buttons to download the current photo/video, or every slide of a post as one ZIP, at the largest size Instagram serves.
+// @version      0.3.0
+// @description  Download the current photo/video, or every slide of a post as one ZIP, at the largest size Instagram serves.
 // @match        https://www.instagram.com/*
 // @noframes
 // @homepageURL  https://github.com/fel-cesar/violent-userscripts
@@ -17,7 +17,7 @@
 
 (() => {
   'use strict';
-  const VERSION = '0.2.1'; // keep in sync with @version
+  const VERSION = '0.3.0'; // keep in sync with @version
 
   // <pure>
   // ---------------------------------------------------------------- MP4: join one video and one audio stream
@@ -150,14 +150,20 @@
 
   const visibleHeight = (el) => { const r = el.getBoundingClientRect(); return Math.max(0, Math.min(r.bottom, innerHeight) - Math.max(r.top, 0)); };
 
-  // the post being looked at: the open one (URL), else the most visible one in the feed
+  // which post a piece of the page belongs to: the URL's, else (feed) the one the article links to
+  function postFor(root) {
+    const fromUrl = CODE_RE.exec(location.pathname);
+    if (fromUrl) return { code: fromUrl[1], root };
+    const link = [...root.querySelectorAll('a[href]')].map((a) => CODE_RE.exec(a.getAttribute('href'))).find(Boolean);
+    return link ? { code: link[1], root } : null;
+  }
+
+  // the post being looked at: the open one, else the most visible one in the feed
   function currentPost() {
     const dialog = document.querySelector('[role="dialog"] article');
-    const fromUrl = CODE_RE.exec(location.pathname);
-    if (fromUrl) return { code: fromUrl[1], root: dialog || document.querySelector('main') || document.body };
+    if (CODE_RE.test(location.pathname)) return postFor(dialog || document.querySelector('main') || document.body);
     const best = [...document.querySelectorAll('article')].filter(visibleHeight).sort((x, y) => visibleHeight(y) - visibleHeight(x))[0];
-    const link = best && [...best.querySelectorAll('a[href]')].map((el) => CODE_RE.exec(el.getAttribute('href'))).find(Boolean);
-    return link ? { code: link[1], root: best } : null;
+    return best ? postFor(best) : null;
   }
 
   // which carousel slide is on screen: Instagram places slide N at translateX(N * slide width)
@@ -174,13 +180,17 @@
     return Math.min(count - 1, Math.max(0, best ? best.index : fromUrl));
   }
 
-  async function mediaInfo(code) {
+  const cache = new Map();
+  async function mediaInfo(code, signal) {
+    const hit = cache.get(code);
+    if (hit && Date.now() - hit.at < 300000) return hit.item;
     let id = 0n;
     for (const c of code.slice(0, 11)) id = id * 64n + BigInt(ALPHABET.indexOf(c));
-    const res = await fetch(`/api/v1/media/${id}/info/`, { headers: { 'X-IG-App-ID': APP_ID } });
+    const res = await fetch(`/api/v1/media/${id}/info/`, { headers: { 'X-IG-App-ID': APP_ID }, signal });
     if (!res.ok) throw new Error(`Instagram answered ${res.status}. Are you logged in?`);
     const item = (await res.json()).items?.[0];
     if (!item) throw new Error('post not found');
+    cache.set(code, { item, at: Date.now() });
     return item;
   }
 
@@ -206,18 +216,18 @@
     return { video: reps.filter((r) => r.width && (!codec || codec.test(r.codecs))).sort(rank)[0], audio: reps.filter((r) => !r.width).sort(rank)[0] };
   }
 
-  async function bytes(url) {
-    const res = await fetch(url, { credentials: 'omit' });
+  async function bytes(url, signal) {
+    const res = await fetch(url, { credentials: 'omit', signal });
     if (!res.ok) throw new Error(`download failed (${res.status})`);
     return new Uint8Array(await res.arrayBuffer());
   }
 
   // one slide -> { data, ext, type, width, height, note }
-  async function slideFile(m, mode) {
+  async function slideFile(m, mode, signal) {
     if (m.media_type !== 2) {
       const img = largest(m.image_versions2?.candidates);
       if (!img) throw new Error('no image found');
-      const data = await bytes(img.url);
+      const data = await bytes(img.url, signal);
       const [ext, type] = data[0] === 0x89 ? ['png', 'image/png'] : data[0] === 0x52 ? ['webp', 'image/webp'] : data[0] === 0xff ? ['jpg', 'image/jpeg'] : ['heic', 'image/heic'];
       return { data, ext, type, width: img.width, height: img.height };
     }
@@ -233,17 +243,17 @@
     const wantVp9 = mode === 'vp9' && !note;
     if (dash.video && (!simple || wantVp9 || area(dash.video) > area(simple))) {
       try {
-        const video = await bytes(dash.video.url);
-        const data = dash.audio ? new Uint8Array(await new Blob(mergeMp4(video, await bytes(dash.audio.url))).arrayBuffer()) : video;
+        const video = await bytes(dash.video.url, signal);
+        const data = dash.audio ? new Uint8Array(await new Blob(mergeMp4(video, await bytes(dash.audio.url, signal))).arrayBuffer()) : video;
         return { data, ext: 'mp4', type: 'video/mp4', width: dash.video.width, height: dash.video.height, note };
       } catch (e) {
-        if (!simple) throw e;
+        if (!simple || signal?.aborted) throw e;
         console.warn('[ig-downloader] could not join the streams:', e);
         note = 'smaller version (joining failed)';
       }
     }
     if (!simple) throw new Error('no video found');
-    return { data: await bytes(simple.url), ext: 'mp4', type: 'video/mp4', width: simple.width, height: simple.height, note };
+    return { data: await bytes(simple.url, signal), ext: 'mp4', type: 'video/mp4', width: simple.width, height: simple.height, note };
   }
 
   function save(chunks, type, name) {
@@ -256,21 +266,35 @@
     setTimeout(() => URL.revokeObjectURL(a.href), 60000);
   }
 
-  // ---------------------------------------------------------------- panel
+  // ---------------------------------------------------------------- UI
   const KEY = 'igdl-mode';
+  const BG = '#212328', FIELD = '#363a42', BLUE = '#0095f6';
+  const HINTS = { best: 'Best · largest size', vp9: 'VP9 · not for QuickTime', h264: 'H.264 · plays anywhere' };
+  const ICON = 'M12 3v12m0 0-5-5m5 5 5-5M4 20h16';
+
   const el = (tag, css, text) => { const n = document.createElement(tag); n.style.cssText = css; if (text) n.textContent = text; return n; };
-  const panel = el('div', 'position:fixed;right:20px;bottom:96px;z-index:2147483647;display:none;flex-direction:column;align-items:flex-end;gap:6px;font:600 13px system-ui,sans-serif;');
-  panel.id = 'igdl-panel';
-  const status = el('div', 'display:none;max-width:260px;padding:6px 10px;border-radius:8px;background:#000d;color:#fff;font-weight:400;');
-  const row = el('div', 'display:flex;gap:6px;align-items:center;padding:6px;border-radius:12px;background:#000d;color:#fff;box-shadow:0 4px 16px #0006;');
-  row.title = `Instagram Media Downloader v${VERSION}`;
-  const button = (text) => el('button', 'border:0;border-radius:8px;padding:7px 12px;background:#0095f6;color:#fff;font:inherit;cursor:pointer;', text);
-  const one = button('⬇ Current');
-  const all = button('⬇ All');
-  const select = el('select', 'border:0;border-radius:8px;padding:6px 4px;background:#333;color:#fff;font:inherit;font-weight:400;cursor:pointer;');
-  select.title = 'Video format. Best: largest size, any codec. VP9: the VP9 stream. H.264: plays almost everywhere, sometimes smaller.';
-  for (const [value, { label }] of Object.entries(MODES)) {
-    const option = el('option', '', label);
+  function downloadIcon(size) {
+    const ns = 'http://www.w3.org/2000/svg';
+    const svg = document.createElementNS(ns, 'svg'), path = document.createElementNS(ns, 'path');
+    for (const [k, v] of Object.entries({ width: size, height: size, viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', 'stroke-width': 2, 'stroke-linecap': 'round', 'stroke-linejoin': 'round' })) svg.setAttribute(k, v);
+    path.setAttribute('d', ICON);
+    svg.appendChild(path);
+    return svg;
+  }
+  // keep Instagram from treating clicks on our elements as clicks on the post
+  const shield = (node) => { for (const type of ['click', 'mousedown', 'mouseup', 'pointerdown', 'pointerup', 'dblclick', 'keydown']) node.addEventListener(type, (e) => e.stopPropagation()); };
+
+  const button = (text, color) => el('button', `border:0;border-radius:10px;padding:9px 12px;background:${color};color:#fff;font:600 13px system-ui,sans-serif;cursor:pointer;`, text);
+  const menu = el('div', `position:fixed;z-index:2147483647;display:none;flex-direction:column;gap:8px;width:220px;padding:12px;border-radius:16px;background:${BG};color:#fff;box-shadow:0 8px 28px #0008;font:13px system-ui,sans-serif;`);
+  menu.id = 'igdl-menu';
+  const one = button('Download', BLUE);
+  const all = button('All', FIELD);
+  const cancel = button('Cancel', 'transparent');
+  const status = el('div', 'display:none;line-height:1.35;color:#ddd;');
+  const select = el('select', `border:0;border-radius:10px;padding:8px;background:${FIELD};color:#fff;font:13px system-ui,sans-serif;cursor:pointer;`);
+  select.setAttribute('aria-label', 'Video format');
+  for (const value of Object.keys(MODES)) {
+    const option = el('option', '', HINTS[value]);
     option.value = value;
     select.appendChild(option);
   }
@@ -280,61 +304,166 @@
     select.value = MODES[saved] ? saved : 'best';
   } catch (_) {}
   select.onchange = () => { try { localStorage.setItem(KEY, select.value); } catch (_) {} };
-  const version = el('span', 'padding:0 4px;color:#aaa;font-weight:400;font-size:11px;', `v${VERSION}`);
-  row.append(one, all, select, version);
-  panel.append(status, row);
-  // keep Instagram from treating clicks here as "clicked outside the post"
-  for (const type of ['click', 'mousedown', 'mouseup', 'pointerdown', 'pointerup']) panel.addEventListener(type, (e) => e.stopPropagation());
+  const version = el('div', 'text-align:right;color:#8e8e8e;font-size:11px;', `v${VERSION}`);
+  menu.append(one, all, cancel, select, status, version);
+  shield(menu);
 
-  let busy = false, hide = 0;
-  const say = (text) => { clearTimeout(hide); status.textContent = text; status.style.display = text ? 'block' : 'none'; };
+  const fab = el('button', `position:fixed;right:24px;bottom:96px;z-index:2147483646;display:none;align-items:center;justify-content:center;width:48px;height:48px;border:0;border-radius:50%;background:${BG};color:#fff;box-shadow:0 4px 16px #0006;cursor:pointer;`);
+  fab.id = 'igdl-fab';
+  fab.title = 'Download media';
+  fab.appendChild(downloadIcon(24));
+  shield(fab);
+
+  let target = null, anchor = null, abort = null, shownPath = '';
+  const say = (text) => { status.textContent = text; status.style.display = text ? 'block' : 'none'; };
+
+  function place() {
+    const r = anchor?.isConnected ? anchor.getBoundingClientRect() : { top: innerHeight - 96, bottom: innerHeight - 96, right: innerWidth - 24 };
+    const h = menu.offsetHeight, w = menu.offsetWidth;
+    const top = r.top - h - 8 >= 8 ? r.top - h - 8 : Math.min(r.bottom + 8, innerHeight - h - 8);
+    menu.style.top = `${Math.max(8, top)}px`;
+    menu.style.left = `${Math.max(8, Math.min(r.right - w, innerWidth - w - 8))}px`;
+  }
+  function close() {
+    if (abort) return; // stays open while downloading
+    menu.style.display = 'none';
+    anchor = target = null;
+  }
+  function setCount(n) {
+    one.textContent = n === 1 ? 'Download' : 'Download current';
+    all.textContent = n ? `All (${n})` : 'All (…)';
+    all.style.display = n === 1 ? 'none' : '';
+  }
+
+  async function open(post, from) {
+    if (abort) return;
+    if (anchor === from && menu.style.display !== 'none') return close();
+    target = post;
+    anchor = from;
+    shownPath = location.pathname;
+    say('');
+    cancel.style.display = 'none';
+    setCount(0);
+    menu.style.display = 'flex';
+    place();
+    try {
+      const item = await mediaInfo(post.code);
+      if (target !== post || abort) return;
+      setCount(item.carousel_media?.length || 1);
+    } catch (e) {
+      if (target !== post) return;
+      say(`Error: ${e.message}`);
+    }
+    place();
+  }
 
   async function run(everything) {
-    const post = currentPost();
-    if (busy || !post) return;
-    busy = true;
-    one.disabled = all.disabled = true;
+    const post = target;
+    if (abort || !post) return;
+    abort = new AbortController();
+    const active = everything ? all : one;
+    const idle = active.style.background;
+    const progress = (done, total) => {
+      active.textContent = total > 1 ? `Downloading ${Math.min(done + 1, total)} of ${total}` : 'Downloading…';
+      active.style.background = `linear-gradient(90deg, ${BLUE} ${(100 * done) / total}%, ${FIELD} 0)`;
+    };
+    one.disabled = all.disabled = select.disabled = true;
+    cancel.style.display = '';
+    say('');
+    let count = 0;
     try {
-      say('Reading the post…');
-      const item = await mediaInfo(post.code);
+      active.textContent = 'Reading the post…';
+      const item = await mediaInfo(post.code, abort.signal);
       const slides = item.carousel_media || [item];
+      count = slides.length;
       const current = slideIndex(post.root, slides.length);
       const wanted = everything ? slides.map((_, i) => i) : [current];
       const base = `${item.user?.username || 'instagram'}-${post.code.slice(0, 11)}`;
       const files = [], failed = [], notes = [];
       for (const i of wanted) {
-        say(`Downloading ${files.length + failed.length + 1} of ${wanted.length}…`);
+        progress(files.length + failed.length, wanted.length);
         try {
-          const f = await slideFile(slides[i], select.value);
+          const f = await slideFile(slides[i], select.value, abort.signal);
           f.name = slides.length > 1 ? `${base}-${String(i + 1).padStart(2, '0')}.${f.ext}` : `${base}.${f.ext}`;
           if (f.note) notes.push(`${i + 1}: ${f.note}`);
           files.push(f);
         } catch (e) {
+          if (abort.signal.aborted) throw e;
           console.warn('[ig-downloader]', e);
           failed.push(`${i + 1} (${e.message})`);
         }
       }
+      abort.signal.throwIfAborted();
       if (!files.length) throw new Error(failed.join(', '));
       if (files.length === 1) save([files[0].data], files[0].type, files[0].name);
       else save(zip(files), 'application/zip', `${base}.zip`);
       const sizes = files.length === 1 ? `${files[0].width}×${files[0].height}` : `${files.length} files in one ZIP`;
       say([`Saved: ${sizes}`, failed.length ? `Failed: ${failed.join(', ')}` : '', notes.join('; ')].filter(Boolean).join('. '));
-      if (!failed.length) hide = setTimeout(() => say(''), 8000);
     } catch (e) {
-      console.warn('[ig-downloader]', e);
-      say(`Error: ${e.message}`);
+      if (abort.signal.aborted) say('Cancelled');
+      else { console.warn('[ig-downloader]', e); say(`Error: ${e.message}`); }
     } finally {
-      busy = false;
-      one.disabled = all.disabled = false;
+      abort = null;
+      active.style.background = idle;
+      setCount(count);
+      one.disabled = all.disabled = select.disabled = false;
+      cancel.style.display = 'none';
+      place();
     }
   }
   one.onclick = () => run(false);
   all.onclick = () => run(true);
+  cancel.onclick = () => abort?.abort();
 
-  // Instagram is a single-page app: show the panel only while there is a post to download
+  // ---------------------------------------------------------------- where the buttons go
+  // a post's action row: a <section> whose first block holds the like / comment / share icons
+  function actionRows() {
+    return [...document.querySelectorAll('section')].filter((s) => s.children.length === 2
+      && [...s.firstElementChild.querySelectorAll('svg')].filter((v) => v.getAttribute('width') === '24' && !v.closest('[data-igdl]')).length >= 3);
+  }
+
+  const rootOf = (row) => row.closest('article') || row.closest('[role="dialog"]') || document.querySelector('main') || document.body;
+
+  // one icon per post: in the action row if it fits there, else beside the header's "⋯" button
+  function addIcon(row) {
+    const root = rootOf(row);
+    if (root.querySelector('[data-igdl]')) return;
+    const b = el('button', 'display:flex;flex:none;align-items:center;justify-content:center;align-self:center;width:40px;height:40px;padding:0;border:0;background:none;cursor:pointer;');
+    b.dataset.igdl = '1';
+    b.title = 'Download';
+    b.setAttribute('aria-label', 'Download');
+    b.style.color = getComputedStyle(row).color;
+    b.appendChild(downloadIcon(24));
+    shield(b);
+    b.addEventListener('click', (e) => {
+      e.preventDefault();
+      const post = postFor(rootOf(row));
+      if (post) open(post, b);
+    });
+    const height = row.offsetHeight;
+    row.firstElementChild.appendChild(b);
+    if (row.offsetHeight <= height) return;
+    b.remove(); // it wrapped onto a second line
+    let more = [...root.querySelectorAll('svg[width="24"]')].find((v) => v.querySelectorAll('circle').length === 3);
+    while (more?.parentElement?.children.length === 1) more = more.parentElement;
+    if (!more?.parentElement) return; // the round button covers this post
+    b.style.width = b.style.height = '32px';
+    more.parentElement.insertBefore(b, more);
+  }
+
+  fab.onclick = () => { const post = currentPost(); if (post) open(post, fab); };
+  addEventListener('click', close);
+  addEventListener('keydown', (e) => { if (e.key === 'Escape') close(); });
+  addEventListener('scroll', () => { if (anchor) place(); }, true);
+
+  // Instagram is a single-page app: keep adding the icon, and fall back to the round button when a post has no action row
   const refresh = () => {
-    if (!panel.isConnected) document.documentElement.appendChild(panel);
-    panel.style.display = busy || currentPost() ? 'flex' : 'none';
+    for (const node of [menu, fab]) if (!node.isConnected) document.documentElement.appendChild(node);
+    actionRows().forEach(addIcon);
+    if (anchor && location.pathname !== shownPath) close();
+    const post = currentPost();
+    const covered = post && [...post.root.querySelectorAll('[data-igdl]')].some(visibleHeight);
+    fab.style.display = post && !covered ? 'flex' : 'none';
   };
   setInterval(refresh, 800);
   refresh();

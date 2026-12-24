@@ -84,10 +84,10 @@ Envia uma mensagem (com ou sem foto, vídeo, áudio ou arquivo) para vários con
 
 [![Install with Violentmonkey](https://img.shields.io/badge/Instagram%20Downloader-Install%20with%20Violentmonkey-00a884?style=for-the-badge)](https://raw.githubusercontent.com/fel-cesar/violent-userscripts/main/instagram-downloader.user.js)
 
-Botões de download no canto inferior direito do Instagram sempre que há um post ou reel na tela. Funciona sozinho.
+Um ícone ⬇ em cada post abre um pequeno menu de download: ele fica na barra de ações do post, ou ao lado do botão **⋯** quando a barra está cheia. Onde nenhum dos dois existe (nos reels, por exemplo), aparece um botão redondo no canto inferior direito. Funciona sozinho.
 
-- **⬇ Current** salva a foto ou o vídeo que você está vendo (em um carrossel, o slide na tela).
-- **⬇ All** salva todos os slides, fotos e vídeos, em um único ZIP, para o navegador não bloquear vários downloads.
+- **Download current** salva a foto ou o vídeo que você está vendo (em um carrossel, o slide na tela).
+- **All (N)** salva todos os slides, fotos e vídeos, em um único ZIP, para o navegador não bloquear vários downloads. O botão mostra o progresso, e dá para cancelar.
 - Maior tamanho que o Instagram oferece. Os vídeos maiores geralmente vêm com vídeo VP9 e áudio AAC separados; o script os junta em um MP4 sem recodificar. Isso demora mais e usa bastante memória em vídeos longos.
 - VP9 toca no Chrome, Firefox e VLC, mas alguns players e editores (o QuickTime, por exemplo) podem não abrir. Escolha o formato do vídeo no menu (a escolha é lembrada): **Best** (maior tamanho, qualquer codec), **VP9** ou **H.264** (mais compatível, às vezes com resolução menor). Fotos sempre vêm no maior tamanho.
 - Usa a sua sessão logada e apenas os servidores do próprio Instagram. Stories não são suportados.
@@ -96,7 +96,7 @@ Botões de download no canto inferior direito do Instagram sempre que há um pos
 ## Atualização
 
 Cada script tem `@updateURL` / `@downloadURL` apontando para este repositório, então o Violentmonkey o atualiza sozinho (por padrão, cerca de uma vez por dia),
-ou use "Check for updates" (verificar atualizações) no painel dele e depois recarregue o WhatsApp Web. Cada painel mostra a versão em execução no canto superior direito (o Quality of Life mostra na dica do botão; o baixador do Instagram, ao lado dos botões).
+ou use "Check for updates" (verificar atualizações) no painel dele e depois recarregue o WhatsApp Web. Cada painel mostra a versão em execução no canto superior direito (o Quality of Life mostra na dica do botão; o baixador do Instagram, no rodapé do menu).
 
 ## Observações
 

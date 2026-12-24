@@ -84,10 +84,10 @@ Send one message (with or without a photo, video, audio or file) to several save
 
 [![Install with Violentmonkey](https://img.shields.io/badge/Instagram%20Downloader-Install%20with%20Violentmonkey-00a884?style=for-the-badge)](https://raw.githubusercontent.com/fel-cesar/violent-userscripts/main/instagram-downloader.user.js)
 
-Download buttons at the bottom right of Instagram whenever a post or reel is on screen. Standalone.
+A ⬇ icon on each post opens a small download menu: it sits in the post's action row, or beside the **⋯** button when the row is full. Where neither is available (reels, for example), a round button appears at the bottom right. Standalone.
 
-- **⬇ Current** saves the photo or video you are looking at (in a carousel, the slide on screen).
-- **⬇ All** saves every slide, photos and videos, as one ZIP, so the browser does not block multiple downloads.
+- **Download current** saves the photo or video you are looking at (in a carousel, the slide on screen).
+- **All (N)** saves every slide, photos and videos, as one ZIP, so the browser does not block multiple downloads. The button shows progress, and you can cancel.
 - Largest size Instagram serves. Larger videos usually come as separate VP9 video and AAC audio; the script joins them into one MP4 without re-encoding. That takes longer and needs memory for long videos.
 - VP9 plays in Chrome, Firefox and VLC, but some players and editors (QuickTime, for example) may not open it. Pick the video format in the dropdown (remembered): **Best** (largest size, any codec), **VP9**, or **H.264** (most compatible, sometimes lower resolution). Photos are always the largest size.
 - Uses your logged-in session and only Instagram's own servers. Stories are not supported.
@@ -96,7 +96,7 @@ Download buttons at the bottom right of Instagram whenever a post or reel is on 
 ## Updating
 
 Each script has `@updateURL` / `@downloadURL` pointing at this repo, so Violentmonkey updates it on its own schedule (about once a day by default),
-or use "Check for updates" in its dashboard, then reload WhatsApp Web. Each panel shows its running version at the top right (Quality of Life shows it in its button tooltip; the Instagram downloader, next to its buttons).
+or use "Check for updates" in its dashboard, then reload WhatsApp Web. Each panel shows its running version at the top right (Quality of Life shows it in its button tooltip; the Instagram downloader, at the bottom of its menu).
 
 ## Notes
 

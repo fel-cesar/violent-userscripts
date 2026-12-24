@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Instagram - Media Downloader
 // @namespace    local.ig-downloader
-// @version      0.1.0
+// @version      0.1.1
 // @description  Buttons to download the current photo/video, or every slide of a post as one ZIP, at the largest size Instagram serves.
 // @match        https://www.instagram.com/*
 // @noframes
@@ -17,7 +17,7 @@
 
 (() => {
   'use strict';
-  const VERSION = '0.1.0'; // keep in sync with @version
+  const VERSION = '0.1.1'; // keep in sync with @version
 
   // <pure>
   // ---------------------------------------------------------------- MP4: join one video and one audio stream
@@ -252,7 +252,7 @@
   const button = (text) => el('button', 'border:0;border-radius:8px;padding:7px 12px;background:#0095f6;color:#fff;font:inherit;cursor:pointer;', text);
   const one = button('⬇ Current');
   const all = button('⬇ All');
-  const label = el('label', 'display:flex;gap:4px;align-items:center;font-weight:400;cursor:pointer;padding-right:4px;');
+  const label = el('label', 'display:flex;gap:4px;align-items:center;color:#fff;font-weight:400;cursor:pointer;padding-right:4px;');
   label.title = 'Videos as H.264 (plays everywhere, often lower resolution) instead of the largest size (VP9)';
   const box = el('input', 'margin:0;');
   box.type = 'checkbox';
